@@ -42,7 +42,7 @@ from utils.logger import setup_logging
 version = Version(
     2,
     8,
-    2,
+    3,
     # prerelease="rc.1",
 )
 
