@@ -42,7 +42,7 @@ class Scraper(QThread):
     new_bl_version = Signal(str, object)
     error = Signal()
     stable_error = Signal(str)
-    scraper_failed = Signal(str)  # display name of the scraper that raised
+    scraper_failed = Signal(str)  # branch name of the scraper that raised
 
     def __init__(
         self,
@@ -138,7 +138,7 @@ class Scraper(QThread):
                 self.scrape_single(scraper)
             except Exception:
                 logger.error("Error when scraping with " + str(scraper) + "!", exc_info=True)
-                self.scraper_failed.emit(scraper.display_name())
+                self.scraper_failed.emit(scraper.get_branch_name())
 
     def simulate_failure(self, s: BuildScraper) -> bool:
         """Debug hook for --simulate-scrape-failure. Raises to fake a scraper crash"""
@@ -150,18 +150,9 @@ class Scraper(QThread):
             self.stable_error.emit(t("msg.err.stable.cloudflare_blocked"))
             return True
 
-        if isinstance(s, ScraperAutomated):
-            key = "daily" if s.branch.startswith("daily") else "experimental"
-        else:
-            key = {
-                ScraperStable: "stable",
-                ScraperBfa: "bfa",
-                ScraperUpbgeStable: "upbge",
-                ScraperUpbgeWeekly: "upbge-weekly",
-            }.get(type(s))
-
-        if "all" in self.simulated_failures or key in self.simulated_failures:
-            raise RuntimeError(f"Simulated failure for {key!r} (--simulate-scrape-failure)")
+        branch = s.get_branch_name()
+        if "all" in self.simulated_failures or branch in self.simulated_failures:
+            raise RuntimeError(f"Simulated failure for {branch!r} (--simulate-scrape-failure)")
         return False
 
     def scrape_single(self, s: BuildScraper):

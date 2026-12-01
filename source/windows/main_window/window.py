@@ -109,6 +109,7 @@ from .tray_handler import TrayHandler
 
 if TYPE_CHECKING:
     from modules.build_info import BuildInfo
+    from modules.version_matcher import VersionSearchQuery
 
 # if get_platform() == "Windows":
 #     from PySide6.QtWinExtras import QWinThumbnailToolBar, QWinThumbnailToolButton
@@ -148,9 +149,10 @@ class BlenderLauncher(BaseWindow):
         self.just_started = True
         self.latest_tag = ""
         self.new_downloads = False
-        # Errors reported during the current scrape, shown in the downloads placeholder once it finishes
+        # Errors reported during the current scrape, shown in the downloads placeholder of the matching tab
         self.stable_scrape_error: str | None = None
-        self.failed_scrapers: list[str] = []
+        self.failed_scrape_branches: set[str] = set()
+        self.has_scraped = False
         self.platform = get_platform()
         self.settings_window = None
 
@@ -418,6 +420,7 @@ class BlenderLauncher(BaseWindow):
         self.DownloadsToolBox.add_tab(t("act.tabs.upbge_weekly"), branch=("upbge-weekly",))
         self.DownloadsTabLayout.addWidget(self.DownloadsPage)
         self.DownloadsToolBox.query_changed.connect(self.DownloadsPage.list_widget.update_tab_filter)
+        self.DownloadsToolBox.query_changed.connect(self.update_downloads_info_label)
         self.DownloadsPage.list_widget.update_tab_filter(self.DownloadsToolBox.current_query())
 
         self.FavoritesPage: BasePageWidget[LibraryWidget] = BasePageWidget(
@@ -666,12 +669,28 @@ class BlenderLauncher(BaseWindow):
     @Slot(str)
     def scraper_error(self, s: str):
         self.stable_scrape_error = s
-        self.DownloadsPage.set_info_label_text(s)
 
     @Slot(str)
-    def scraper_failed(self, name: str):
-        if name not in self.failed_scrapers:
-            self.failed_scrapers.append(name)
+    def scraper_failed(self, branch: str):
+        self.failed_scrape_branches.add(branch)
+
+    def update_downloads_info_label(self, query: VersionSearchQuery | None = None):
+        """Show the scrape errors relevant to the current downloads tab, if any."""
+        if not self.has_scraped or self.app_state == AppState.CHECKINGBUILDS:
+            return  # keep the initial / "checking" text until a scrape finishes
+
+        if query is None:
+            query = self.DownloadsToolBox.current_query()
+
+        def on_tab(branch: str) -> bool:
+            return query.branch is None or branch in query.branch
+
+        errors = []
+        if self.stable_scrape_error and on_tab("stable"):
+            errors.append(self.stable_scrape_error)
+        if any(on_tab(b) for b in self.failed_scrape_branches):
+            errors.append(t("msg.err.scrape_failed"))
+        self.DownloadsPage.set_info_label_text("<br><br>".join(errors) or t("repo.no_builds"))
 
     def force_check(self):
         if QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier:  # Shift held while pressing check
@@ -709,7 +728,7 @@ class BlenderLauncher(BaseWindow):
 
         self.new_downloads = False
         self.stable_scrape_error = None
-        self.failed_scrapers.clear()
+        self.failed_scrape_branches.clear()
         self.app_state = AppState.CHECKINGBUILDS
 
         self.scraper.scrape_stable = scrape_stable
@@ -725,17 +744,12 @@ class BlenderLauncher(BaseWindow):
         if self.new_downloads:
             self.show_message(t("msg.updates.new_builds"), message_type=MessageType.NEWBUILDS)
 
-        errors = []
-        if self.stable_scrape_error:
-            errors.append(self.stable_scrape_error)
-        if self.failed_scrapers:
-            errors.append(t("msg.err.scrape_failed", sources=", ".join(self.failed_scrapers)))
-        self.DownloadsPage.set_info_label_text("<br><br>".join(errors) or t("repo.no_builds"))
-
         # Re-sort all download lists after scraping is complete to ensure proper ordering
         self.DownloadsPage.list_widget.sortItems(self.DownloadsPage.sorting_order)
 
         self.app_state = AppState.IDLE
+        self.has_scraped = True
+        self.update_downloads_info_label()
 
         self.just_started = False
         self.ready_to_scrape()
