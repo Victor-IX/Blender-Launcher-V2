@@ -57,6 +57,9 @@ class ScraperStable(BuildScraper):
     def refresh_cache(self):
         self.cache = ScraperCache.from_file_or_default(self.cache_path)
 
+    def display_name(self) -> str:
+        return t("act.tabs.stable")
+
     def scrape(self) -> Generator[BuildInfo, None, None]:
         if not self.force_build_cache:
             yield from self.scrape_stable_releases()

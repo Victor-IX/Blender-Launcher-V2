@@ -35,6 +35,9 @@ class ScraperBfa(BuildScraper):
         self.cache_path = bfa_cache_path()
         self.cache = ScraperCache.from_file_or_default(self.cache_path)
 
+    def display_name(self) -> str:
+        return "Bforartists"
+
     def scrape(self) -> Generator[BuildInfo, None, None]:
         # Only use cached timestamps for URLs still present in the new indexes.
         # This also discards obsolete Nextcloud links and expired developer builds.
