@@ -35,8 +35,8 @@ class ScraperBfa(BuildScraper):
         self.cache_path = bfa_cache_path()
         self.cache = ScraperCache.from_file_or_default(self.cache_path)
 
-    def display_name(self) -> str:
-        return "Bforartists"
+    def get_branch_name(self) -> str:
+        return "bforartists"
 
     def scrape(self) -> Generator[BuildInfo, None, None]:
         # Only use cached timestamps for URLs still present in the new indexes.

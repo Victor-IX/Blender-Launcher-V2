@@ -7,7 +7,6 @@ from abc import abstractmethod
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from i18n import t
 from modules.build_info import BuildInfo, parse_blender_ver
 from modules.platform_utils import get_platform
 from semver import Version
@@ -256,9 +255,6 @@ class ScraperUpbgeStable(ScraperUpbgeBase):
         """Stable releases always use upbge-stable branch."""
         return "upbge-stable"
 
-    def display_name(self) -> str:
-        return "UPBGE"
-
 
 class ScraperUpbgeWeekly(ScraperUpbgeBase):
     """Scraper for UPBGE weekly/alpha builds."""
@@ -283,6 +279,3 @@ class ScraperUpbgeWeekly(ScraperUpbgeBase):
     def get_branch_name(self) -> str:
         """Weekly releases use upbge-weekly branch."""
         return "upbge-weekly"
-
-    def display_name(self) -> str:
-        return t("act.tabs.upbge_weekly")
