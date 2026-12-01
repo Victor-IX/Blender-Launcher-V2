@@ -34,6 +34,7 @@ err:
   stable:
     no_releases: "Aucune version n'a été récupérée depuis le serveur de la Blender Foundation. Consultez les logs pour plus de détails."
     cloudflare_blocked: "blender.org bloque temporairement les requêtes automatisées (challenge Cloudflare).<br>Ce n'est pas un problème du lanceur ; veuillez réessayer de vérifier dans quelques minutes."
+  scrape_failed: "Impossible de récupérer ces builds.<br>Consultez le journal pour plus de détails."
 
   no_resources: |
     Le chargement des ressources a échoué ! Le lanceur fonctionnera toujours,

@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from itertools import chain
 from time import localtime, mktime
 from typing import TYPE_CHECKING
 
+from i18n import t
 from modules.build_info import BuildInfo
 from modules.platform_utils import get_architecture, get_platform
 from modules.settings import (
@@ -42,13 +42,21 @@ class Scraper(QThread):
     new_bl_version = Signal(str, object)
     error = Signal()
     stable_error = Signal(str)
+    scraper_failed = Signal(str)  # branch name of the scraper that raised
 
-    def __init__(self, parent, man: ConnectionManager, build_cache=False):
+    def __init__(
+        self,
+        parent,
+        man: ConnectionManager,
+        build_cache=False,
+        simulated_failures: frozenset[str] = frozenset(),
+    ):
         QThread.__init__(self)
         self.setObjectName("Scraper Thread")
         self.parent = parent
         self._manager = man
         self.build_cache = build_cache
+        self.simulated_failures = simulated_failures
         self.current_version = parent.version
 
         self.last_time_checked = get_last_time_checked_utc()
@@ -123,7 +131,32 @@ class Scraper(QThread):
     def get_download_links(self):
         ss = self.scrapers()
 
-        for build in chain(*(s.scrape() for s in ss)):
+        for scraper in ss:
+            try:
+                if self.simulate_failure(scraper):
+                    continue
+                self.scrape_single(scraper)
+            except Exception:
+                logger.error("Error when scraping with " + str(scraper) + "!", exc_info=True)
+                self.scraper_failed.emit(scraper.get_branch_name())
+
+    def simulate_failure(self, s: BuildScraper) -> bool:
+        """Debug hook for --simulate-scrape-failure. Raises to fake a scraper crash"""
+        if not self.simulated_failures:
+            return False
+
+        if isinstance(s, ScraperStable) and "cloudflare" in self.simulated_failures:
+            logger.warning("Simulating a Cloudflare block for stable builds (--simulate-scrape-failure)")
+            self.stable_error.emit(t("msg.err.stable.cloudflare_blocked"))
+            return True
+
+        branch = s.get_branch_name()
+        if "all" in self.simulated_failures or branch in self.simulated_failures:
+            raise RuntimeError(f"Simulated failure for {branch!r} (--simulate-scrape-failure)")
+        return False
+
+    def scrape_single(self, s: BuildScraper):
+        for build in s.scrape():
             # Filter out builds that don't match the current platform for Windows
             if self.platform.lower() == "windows":
                 if self.architecture == "arm64" and "arm64" in build.link:

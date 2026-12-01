@@ -36,6 +36,7 @@ from modules.winget_integration import register_with_winget
 from PySide6.QtCore import QFile, QTextStream
 from PySide6.QtWidgets import QApplication
 from semver import Version
+from threads.scraping.base import SIMULATED_FAILURE_SOURCES
 from utils.dpi import apply_scale_factor
 from utils.logger import setup_logging
 
@@ -104,6 +105,18 @@ def main():
         "-instanced",
         help="Do not check for existing instance.",
         action="store_true",
+    )
+    parser.add_argument(
+        "--simulate-scrape-failure",
+        nargs="+",
+        choices=SIMULATED_FAILURE_SOURCES,
+        default=[],
+        metavar="SOURCE",
+        help=(
+            "Debug: make the given build scrapers fail to test error feedback. "
+            f"Choices: {', '.join(SIMULATED_FAILURE_SOURCES)}. "
+            "'cloudflare' fakes a Cloudflare block on stable builds."
+        ),
     )
 
     launch_parser = subparsers.add_parser(
@@ -248,6 +261,7 @@ def main():
         offline=args.offline,
         build_cache=args.build_cache,
         force_first_time=args.force_first_time,
+        simulated_scrape_failures=frozenset(args.simulate_scrape_failure),
     )
     sys.exit(app.exec())
 
