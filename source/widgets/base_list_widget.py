@@ -29,6 +29,7 @@ class BaseListWidget(Generic[_WT], QListWidget):
         self.search_filter = None
 
         self.widgets: set[_WT] = set()
+        self._visible_widgets: set[_WT] = set()
         self._binfos_cache: dict[BasicBuildInfo | None, set[_WT]] = {None: set()}
 
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -61,7 +62,6 @@ class BaseListWidget(Generic[_WT], QListWidget):
         self.widgets.add(widget)
         self._cache_widget(widget)
         self.update_visibility(item, widget)
-        self.visible_count_changed.emit(len(self.widgets))
 
     def insert_item(self, item, widget, index=0):
         item.setSizeHint(widget.sizeHint())
@@ -70,7 +70,6 @@ class BaseListWidget(Generic[_WT], QListWidget):
         self.widgets.add(widget)
         self._cache_widget(widget)
         self.update_visibility(item, widget)
-        self.visible_count_changed.emit(len(self.widgets))
 
     def _cache_widget(self, widget):
         self._binfos_cache.setdefault(self.basic_from_widget(widget), set()).add(widget)
@@ -90,9 +89,10 @@ class BaseListWidget(Generic[_WT], QListWidget):
         if (w := self.itemWidget(item)) is not None:
             self.widgets.remove(w)
             self._binfos_cache[self.basic_from_widget(w)].remove(w)
+            self._visible_widgets.discard(w)
         row = self.row(item)
         self.takeItem(row)
-        self.visible_count_changed.emit(len(self.widgets))
+        self.visible_count_changed.emit(len(self._visible_widgets))
 
     def items(self):
         items = []
@@ -116,6 +116,7 @@ class BaseListWidget(Generic[_WT], QListWidget):
     def clear_(self):
         self.clear()
         self.widgets.clear()
+        self._visible_widgets.clear()
         self._binfos_cache = {None: set()}
         self.visible_count_changed.emit(0)
 
@@ -178,19 +179,25 @@ class BaseListWidget(Generic[_WT], QListWidget):
         for widget in self.widgets:
             widget.item.setHidden(widget not in visible_set)
 
-        self.visible_count_changed.emit(len(visible_widgets))
+        self._visible_widgets = visible_set
+        self.visible_count_changed.emit(len(visible_set))
         return visible_widgets
 
     def update_visibility(self, item: QListWidgetItem, widget: _WT | None = None):
         if widget is None and (widget := self.itemWidget(item)) is None:
             return
         if (binfo := self.basic_from_widget(widget)) is None:
-            return
+            # unknown widgets are always shown, see get_matching_builds
+            success = True
+        else:
+            success = bool(self.query.match([binfo]))
+            item.setHidden(not success)
 
-        q = self.query
-        success = bool(q.match([binfo]))
-
-        item.setHidden(not success)
+        if success:
+            self._visible_widgets.add(widget)
+        else:
+            self._visible_widgets.discard(widget)
+        self.visible_count_changed.emit(len(self._visible_widgets))
 
     def clear_by_folder(self, folder: str):
         def widget_folder(w):
