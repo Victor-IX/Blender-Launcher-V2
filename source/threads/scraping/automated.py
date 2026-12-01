@@ -4,6 +4,7 @@ import re
 from collections.abc import Generator
 from datetime import UTC, datetime
 
+from i18n import t
 from modules.build_info import BuildInfo, parse_blender_ver
 from modules.connection_manager import ConnectionManager
 from modules.platform_utils import get_architecture, get_platform
@@ -27,6 +28,12 @@ class ScraperAutomated(BuildScraper):
             "Linux": "linux",
             "macOS": "darwin",
         }.get(self.platform, self.platform)
+
+    def display_name(self) -> str:
+        # "daily/archive" -> daily; experimental and patch share the experimental tab
+        if self.branch.startswith("daily"):
+            return t("act.tabs.daily")
+        return t("act.tabs.experimental")
 
     def scrape(self) -> Generator[BuildInfo, None, None]:
         base_fmt = "https://builder.blender.org/download/{}/?format=json&v=1"

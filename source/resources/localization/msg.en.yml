@@ -34,6 +34,7 @@ err:
   stable:
     no_releases: "No releases were scraped from the Blender Foundation server. Check the log for more details."
     cloudflare_blocked: "blender.org is temporarily blocking automated requests (Cloudflare challenge).<br>This is not caused by the launcher; please try checking again in a few minutes."
+  scrape_failed: "Failed to fetch builds from: %{sources}.<br>Check the log for more details."
 
   no_resources: |
     Resources failed to load! The launcher will still work,

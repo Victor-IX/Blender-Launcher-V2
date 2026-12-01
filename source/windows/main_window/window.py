@@ -133,6 +133,7 @@ class BlenderLauncher(BaseWindow):
         offline: bool = False,
         build_cache: bool = False,
         force_first_time: bool = False,
+        simulated_scrape_failures: frozenset[str] = frozenset(),
     ):
         super().__init__()
         self.resize(800, 700)
@@ -147,6 +148,9 @@ class BlenderLauncher(BaseWindow):
         self.just_started = True
         self.latest_tag = ""
         self.new_downloads = False
+        # Errors reported during the current scrape, shown in the downloads placeholder once it finishes
+        self.stable_scrape_error: str | None = None
+        self.failed_scrapers: list[str] = []
         self.platform = get_platform()
         self.settings_window = None
 
@@ -195,10 +199,11 @@ class BlenderLauncher(BaseWindow):
         self.manager = self.cm.manager
 
         # Setup scraper
-        self.scraper = Scraper(self, self.cm, self.build_cache)
+        self.scraper = Scraper(self, self.cm, self.build_cache, simulated_scrape_failures)
         self.scraper.links.connect(self.draw_to_downloads)
         self.scraper.error.connect(self.connection_error)
         self.scraper.stable_error.connect(self.scraper_error)
+        self.scraper.scraper_failed.connect(self.scraper_failed)
         self.scraper.new_bl_version.connect(self.set_version)
         self.scraper.finished.connect(self.scraper_finished)
         self.scraper.timer.timeout.connect(self.start_scraper)
@@ -660,7 +665,13 @@ class BlenderLauncher(BaseWindow):
 
     @Slot(str)
     def scraper_error(self, s: str):
+        self.stable_scrape_error = s
         self.DownloadsPage.set_info_label_text(s)
+
+    @Slot(str)
+    def scraper_failed(self, name: str):
+        if name not in self.failed_scrapers:
+            self.failed_scrapers.append(name)
 
     def force_check(self):
         if QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier:  # Shift held while pressing check
@@ -697,6 +708,8 @@ class BlenderLauncher(BaseWindow):
         self.DownloadsPage.list_widget.clear_()
 
         self.new_downloads = False
+        self.stable_scrape_error = None
+        self.failed_scrapers.clear()
         self.app_state = AppState.CHECKINGBUILDS
 
         self.scraper.scrape_stable = scrape_stable
@@ -712,7 +725,12 @@ class BlenderLauncher(BaseWindow):
         if self.new_downloads:
             self.show_message(t("msg.updates.new_builds"), message_type=MessageType.NEWBUILDS)
 
-        self.DownloadsPage.set_info_label_text(t("repo.no_builds"))
+        errors = []
+        if self.stable_scrape_error:
+            errors.append(self.stable_scrape_error)
+        if self.failed_scrapers:
+            errors.append(t("msg.err.scrape_failed", sources=", ".join(self.failed_scrapers)))
+        self.DownloadsPage.set_info_label_text("<br><br>".join(errors) or t("repo.no_builds"))
 
         # Re-sort all download lists after scraping is complete to ensure proper ordering
         self.DownloadsPage.list_widget.sortItems(self.DownloadsPage.sorting_order)

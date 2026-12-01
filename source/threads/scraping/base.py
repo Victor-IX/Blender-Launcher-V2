@@ -13,9 +13,17 @@ if TYPE_CHECKING:
     from modules.build_info import BuildInfo
 
 
+# Accepted values for the `--simulate-scrape-failure` debug flag
+SIMULATED_FAILURE_SOURCES = ("all", "stable", "daily", "experimental", "bfa", "upbge", "upbge-weekly", "cloudflare")
+
+
 class BuildScraper(ABC):
     @abstractmethod
     def scrape(self) -> Generator[BuildInfo, None, None]: ...
+
+    def display_name(self) -> str:
+        """User-facing name of the source this scraper fetches from."""
+        return type(self).__name__
 
 
 @lru_cache(maxsize=4)
