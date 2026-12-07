@@ -17,7 +17,7 @@ dependencies = [
     "zstandard>=0.23.0",
     "send2trash>=1.8.3",
     "dateparser==1.5.1",
-    "pyside6-essentials==6.12.0",
+    "pyside6-essentials==6.12.1",
     "markdown>=3.7",
     "keyring>=25.7.0",
     "py7zr>=1.1.3",
