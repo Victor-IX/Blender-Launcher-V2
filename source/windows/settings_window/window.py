@@ -23,6 +23,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QScrollArea, QTabWidget, QVBoxLayout, QWidget
 from widgets.header import WindowHeader
 from widgets.tab_widget import TabWidget
+from widgets.wheel_guard import disable_wheel_on_fields
 from windows.base_window import BaseWindow
 from windows.popup_window import Popup
 
@@ -132,6 +133,9 @@ class SettingsWindow(BaseWindow):
         blender_builds_layout = self.BlenderBuildsTab.layout()
         if blender_builds_layout:
             blender_builds_layout.addWidget(self.BlenderBuildsScrollArea)
+
+        # Scrolling down the settings over a field would otherwise change it.
+        disable_wheel_on_fields(self)
 
         self.show()
 
