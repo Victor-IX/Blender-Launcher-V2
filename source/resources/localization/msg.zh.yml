@@ -34,6 +34,7 @@ err:
   stable:
     no_releases: "未能从 Blender Foundation 服务器抓取到任何版本。请查看日志以获取更多详细信息。"
     cloudflare_blocked: "blender.org 暂时阻止了自动化请求（Cloudflare 验证）。<br>这不是启动器导致的问题；请稍后再试一次检查。"
+  scrape_failed: "无法获取这些构建。<br>请查看日志了解详细信息。"
 
   no_resources: |
     资源加载失败！启动器仍可运行，

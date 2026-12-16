@@ -34,6 +34,7 @@ err:
   stable:
     no_releases: "No se obtuvo ninguna versión del servidor de la Blender Foundation. Consulta el registro para más detalles."
     cloudflare_blocked: "blender.org está bloqueando temporalmente las solicitudes automáticas (desafío de Cloudflare).<br>No lo provoca el lanzador; vuelve a comprobarlo dentro de unos minutos."
+  scrape_failed: "No se pudieron obtener estas compilaciones.<br>Consulta el registro para más detalles."
 
   no_resources: |
     ¡No se pudieron cargar los recursos! El lanzador seguirá funcionando,

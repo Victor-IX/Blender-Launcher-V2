@@ -28,6 +28,10 @@ class ScraperAutomated(BuildScraper):
             "macOS": "darwin",
         }.get(self.platform, self.platform)
 
+    def get_branch_name(self) -> str:
+        # Remove /archive from branch name
+        return self.branch.replace("/archive", "")
+
     def scrape(self) -> Generator[BuildInfo, None, None]:
         base_fmt = "https://builder.blender.org/download/{}/?format=json&v=1"
 
@@ -40,10 +44,7 @@ class ScraperAutomated(BuildScraper):
         data = json.loads(r.data)
         architecture_specific_build = False
 
-        branch = self.branch
-        # Remove /archive from branch name
-        if "/archive" in branch:
-            branch = branch.replace("/archive", "")
+        branch = self.get_branch_name()
 
         link_filter = regex_filter()
 
