@@ -27,8 +27,19 @@ uv run python scripts/language_coverage.py --language fr       # missing transla
 
 Useful app flags: `-debug`, `--offline` (no scraping), `--instanced` (skip the single-instance check), `-force-first-time` (onboarding wizard), `--simulate-scrape-failure SOURCE...` (test scraper error feedback).
 
+## Comments and docstrings
 
-## Commit messages
+They cost tokens for every agent that reads the code, so keep them to a minimum.
+
+- No file header: a module does not start with a docstring or comment describing it.
+- Docstrings are optional. When a function or class needs one because its name and signature are not enough, keep it to one short line.
+- Comment only when strictly necessary, to explain a reason or a constraint the code cannot show. Never restate what the code does.
+
+## Commits
+
+Commit your work locally whenever it makes sense, without waiting to be asked. Never push, open a pull request or otherwise submit anything unless the user explicitly asks.
+
+### Commit messages
 
 Keep them short and match the recent history (`git log`):
 
