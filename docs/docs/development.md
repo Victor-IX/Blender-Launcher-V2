@@ -4,7 +4,7 @@ All actions mentioned in this page should be performed under the repository root
 
 ## Requirements
 
-- Python >=3.11, <3.15
+- Python >=3.11.5, <3.15
 - [UV](https://docs.astral.sh/uv/getting-started/) (optional)
 
 It's entirely optional to use `uv` as the project manager, but is strongly recommended as we use its tooling such as its lockfile and dependency resolution. Every shell snippet in this doc after the "Setting Up" step will use uv run as a prefix to indicate it needs to be run in the virtual environment.

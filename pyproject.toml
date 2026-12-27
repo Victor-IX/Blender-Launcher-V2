@@ -25,7 +25,7 @@ dependencies = [
     "fuzzysearch>=0.8.1",
     "truststore>=0.10",
 ]
-requires-python = "<3.15,>=3.11"
+requires-python = "<3.15,>=3.11.5"
 readme = "README.md"
 license = "GPL-3.0"
 
