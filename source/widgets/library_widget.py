@@ -1019,7 +1019,7 @@ class LibraryWidget(BaseBuildWidget):
 
             _call(f'mklink /J "{link}" "{target}"')
         elif platform == "Linux":
-            if link_path.exists() and link_path.is_symlink():
+            if link_path.is_symlink():
                 link_path.unlink()
 
             link_path.symlink_to(target)
