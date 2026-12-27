@@ -41,6 +41,9 @@ general_folder: Open General Config Folder
 keep_both_versions: Keep Both Versions
 move_to_new: Move to New Version
 remove_settings: Remove Settings
+major: Major
+minor: Minor
+patch: Patch
 
 reload: Reload
 reload_tooltip: Reload Custom Builds from disk

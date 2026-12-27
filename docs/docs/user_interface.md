@@ -113,6 +113,10 @@ Build context menu can be accessed via right click on build item.
 
 :   Update the selected build to the latest version allowed by the update behavior set in the settings.
 
+    !!! tip
+
+        When that behavior allows several updates (e.g. both a major and a patch one), the update button next to the launch button asks which version to update to.
+
 #### Update To Latest Major Version / Minor Version / Patch
 
 :   Update the selected build to the latest version of the given kind, regardless of the update behavior set in the settings. Only shown when such an update is available and differs from the `Update Blender Build` one.

@@ -124,6 +124,10 @@ popup:
 
     古いビルド (%{current}) をライブラリから削除しますか？
 
+  choose_update: |
+    このビルド (%{current}) には複数の更新があります。
+    どのバージョンに更新しますか？
+
   update_already_in_progress: |
     バージョン %{version} へのアップデートは
     既に進行中です。

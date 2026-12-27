@@ -41,6 +41,9 @@ general_folder: Ouvrir le dossier de configuration général
 keep_both_versions: Garder les deux versions
 move_to_new: Déplacer vers la nouvelle version
 remove_settings: Supprimer les paramètres
+major: Majeure
+minor: Mineure
+patch: Correctif
 
 reload: Recharger
 reload_tooltip: Recharger les builds personnalisés depuis le disque

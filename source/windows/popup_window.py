@@ -61,6 +61,9 @@ class PopupButton(StrEnum):
     KEEP_BOTH_VERSIONS = "act.keep_both_versions"
     MOVE_TO_NEW = "act.move_to_new"
     REMOVE_SETTINGS = "act.remove_settings"
+    MAJOR = "act.major"
+    MINOR = "act.minor"
+    PATCH = "act.patch"
 
     @staticmethod
     def info() -> list[PopupButton]:

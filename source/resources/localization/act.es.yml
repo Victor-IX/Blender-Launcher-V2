@@ -43,6 +43,9 @@ general_folder: Abrir carpeta de configuración general
 keep_both_versions: Conservar ambas versiones
 move_to_new: Mover a la nueva versión
 remove_settings: Quitar configuración
+major: Mayor
+minor: Menor
+patch: Parche
 
 reload: Recargar
 reload_tooltip: Recargar las versiones personalizadas desde el disco

@@ -13,6 +13,7 @@ from modules.icons import Icons
 from PySide6.QtWidgets import QWidget
 from widgets import library_widget
 from widgets.library_widget import LibraryWidget
+from windows.popup_window import Popup
 
 MAJOR, MINOR, PATCH = UpdateScope
 
@@ -148,3 +149,35 @@ def test_hidden_update_button_hides_menu_entries(widget, monkeypatch):
     monkeypatch.setattr(library_widget, "get_show_update_button", lambda: False)
     widget.check_for_updates([download(v) for v in DOWNLOADS])
     assert not menu_entries(widget)
+
+
+@pytest.mark.parametrize(
+    ("scope", "button", "expected"),
+    [
+        (MAJOR, Popup.Button.MAJOR, "5.1.0"),
+        (MAJOR, Popup.Button.PATCH, "4.2.9"),
+        (MINOR, Popup.Button.MINOR, "4.5.2"),
+        (MAJOR, Popup.Button.CANCEL, None),
+    ],
+)
+def test_update_button_asks_for_version(widget, behavior, scope, button, expected):
+    behavior(scope)
+    widget.list_widget.items.return_value = installed("4.2.1")
+    downloads = [download(v) for v in DOWNLOADS]
+    widget.check_for_updates(downloads)
+    widget.updateButton.click()
+
+    popup = widget._update_popup
+    assert (Popup.Button.MAJOR in popup.btns) == (scope == MAJOR)
+    assert "4.2.9" in popup.message
+    popup._custom_signal(button)
+    assert [d.build_info.subversion for d in downloads if d.init_downloader.called] == ([expected] if expected else [])
+    assert is_button_shown(widget) == (expected is None)
+
+
+def test_update_button_skips_popup_for_single_choice(widget, behavior):
+    behavior(PATCH)
+    downloads = {v: download(v) for v in DOWNLOADS}
+    widget.check_for_updates(list(downloads.values()))
+    widget.updateButton.click()
+    downloads["4.2.9"].init_downloader.assert_called_once_with(updating_widget=widget)

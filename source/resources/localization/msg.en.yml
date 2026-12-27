@@ -124,6 +124,10 @@ popup:
 
     Do you want to remove the old build (%{current}) from your library?
 
+  choose_update: |
+    Multiple updates are available for this build (%{current}).
+    Which version do you want to update to?
+
   update_already_in_progress: |
     A build is already updating to
     version %{version}.

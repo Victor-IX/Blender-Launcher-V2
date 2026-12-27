@@ -175,7 +175,7 @@ class LibraryWidget(BaseBuildWidget):
             )
         )
         self.launchButton.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.updateButton.clicked.connect(lambda: self.trigger_update_download(self._updates.default))
+        self.updateButton.clicked.connect(self._choose_update)
         self.updateButton.setCursor(Qt.CursorShape.PointingHandCursor)
 
         # Context menu
@@ -571,6 +571,25 @@ class LibraryWidget(BaseBuildWidget):
 
         self._refresh_update_controls()
         return self._updates.default is not None
+
+    @Slot()
+    def _choose_update(self):
+        """Update to the available version, asking which one if there are several."""
+        choices = {Popup.Button[scope.name]: download for scope, download in self._updates.choices.items()}
+        if len(choices) < 2:
+            self.trigger_update_download(self._updates.default)
+            return
+
+        versions = "\n".join(f"{t(btn.value)}: {d.build_info.display_version}" for btn, d in choices.items())
+        self._update_popup = Popup.Window(
+            popup_type=Popup.Type.Setup,
+            icon=Popup.Icon.INFO,
+            message=t("msg.popup.choose_update", current=self.build_info.display_version) + "\n" + versions,
+            buttons=[*choices, Popup.Button.CANCEL],
+        )
+        self._update_popup.custom_signal.connect(
+            lambda choice: self.trigger_update_download(choices[choice]) if choice in choices else None
+        )
 
     def trigger_update_download(self, target: DownloadWidget):
         """Update this build to the target, asking what to do with the portable settings if there are any."""

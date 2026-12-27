@@ -124,6 +124,10 @@ popup:
 
     您要从库中删除旧构建版本 (%{current}) 吗？
 
+  choose_update: |
+    此构建版本 (%{current}) 有多个可用更新。
+    您要更新到哪个版本？
+
   update_already_in_progress: |
     已有构建版本正在更新到
     版本 %{version}。

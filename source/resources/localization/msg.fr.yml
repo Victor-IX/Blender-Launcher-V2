@@ -124,6 +124,10 @@ popup:
 
     Voulez-vous supprimer l'ancien build (%{current}) de votre bibliothèque ?
 
+  choose_update: |
+    Plusieurs mises à jour sont disponibles pour ce build (%{current}).
+    Vers quelle version souhaitez-vous mettre à jour ?
+
   update_already_in_progress: |
     Un build est déjà en cours de mise à jour
     vers la version %{version}.

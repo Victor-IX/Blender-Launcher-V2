@@ -48,6 +48,13 @@ class BlenderUpdates:
     by_scope: dict[UpdateScope, Any] = field(default_factory=dict)
     """The latest update of each scope, holding only the scopes that lead to a distinct version"""
 
+    configured_scope: UpdateScope = UpdateScope.PATCH
+
+    @property
+    def choices(self) -> dict[UpdateScope, Any]:
+        """The updates allowed by the update behavior set in the settings"""
+        return {scope: download for scope, download in self.by_scope.items() if scope >= self.configured_scope}
+
 
 def available_blender_updates(
     current_build_info: BuildInfo,
@@ -80,7 +87,7 @@ def available_blender_updates(
             f"available for {current_build_info.full_semversion} in the {current_branch} branch."
         )
 
-    return BlenderUpdates(default, by_scope)
+    return BlenderUpdates(default, by_scope, configured_scope)
 
 
 def _branch_visibility(current_branch: str) -> bool:

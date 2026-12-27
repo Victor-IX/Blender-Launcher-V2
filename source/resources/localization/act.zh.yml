@@ -41,6 +41,9 @@ general_folder: 打开通用配置文件夹
 keep_both_versions: 保留两个版本
 move_to_new: 移动到新版本
 remove_settings: 删除设置
+major: 主版本
+minor: 次版本
+patch: 补丁
 
 reload: 重新加载
 reload_tooltip: 从磁盘重新加载自定义构建版本

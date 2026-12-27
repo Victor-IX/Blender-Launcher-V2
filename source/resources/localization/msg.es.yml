@@ -124,6 +124,10 @@ popup:
 
     ¿Quieres quitar la versión anterior (%{current}) de tu biblioteca?
 
+  choose_update: |
+    Hay varias actualizaciones disponibles para esta versión (%{current}).
+    ¿A qué versión quieres actualizar?
+
   update_already_in_progress: |
     Ya hay una versión actualizándose
     a la versión %{version}.
