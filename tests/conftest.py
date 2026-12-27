@@ -1,4 +1,5 @@
 import shutil
+import uuid
 
 import pytest
 
@@ -34,3 +35,24 @@ def qapplication():
 
     app = QApplication(["blender-launcher-v2"])
     yield app
+
+
+@pytest.fixture
+def temp_registry(monkeypatch: pytest.MonkeyPatch):
+    """
+    Point winreg.HKEY_CURRENT_USER at an empty throwaway subkey, so code under test uses the
+    real winreg without ever reaching the user's own entries. Windows only.
+    """
+    import winreg
+
+    import win32api
+
+    real_hkcu = winreg.HKEY_CURRENT_USER
+    subkey = rf"Software\BlenderLauncherV2Tests-{uuid.uuid4().hex}"
+
+    with winreg.CreateKey(real_hkcu, subkey) as root:
+        monkeypatch.setattr(winreg, "HKEY_CURRENT_USER", root)
+        try:
+            yield root
+        finally:
+            win32api.RegDeleteTree(real_hkcu, subkey)
