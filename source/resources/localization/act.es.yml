@@ -43,9 +43,6 @@ general_folder: Abrir carpeta de configuración general
 keep_both_versions: Conservar ambas versiones
 move_to_new: Mover a la nueva versión
 remove_settings: Quitar configuración
-major: Mayor
-minor: Menor
-patch: Parche
 
 reload: Recargar
 reload_tooltip: Recargar las versiones personalizadas desde el disco
@@ -90,9 +87,6 @@ a:
     rem: Quitar de Favoritos
   update: Actualizar versión de Blender
   update_tooltip: Actualizar esta versión a la más reciente
-  update_major: Actualizar a la última versión mayor (%{version})
-  update_minor: Actualizar a la última versión menor (%{version})
-  update_patch: Actualizar al último parche (%{version})
   d:
     d: Depurar
     log: Registro de depuración

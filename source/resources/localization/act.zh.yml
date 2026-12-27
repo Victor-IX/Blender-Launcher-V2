@@ -41,9 +41,6 @@ general_folder: 打开通用配置文件夹
 keep_both_versions: 保留两个版本
 move_to_new: 移动到新版本
 remove_settings: 删除设置
-major: 主版本
-minor: 次版本
-patch: 补丁
 
 reload: 重新加载
 reload_tooltip: 从磁盘重新加载自定义构建版本
@@ -85,9 +82,6 @@ a:
     rem: 从收藏夹移除
   update: 更新Blender构建版本
   update_tooltip: 将此构建版本更新到最新版本
-  update_major: 更新到最新主版本 (%{version})
-  update_minor: 更新到最新次版本 (%{version})
-  update_patch: 更新到最新补丁版本 (%{version})
   d:
     d: 调试
     log: 调试日志

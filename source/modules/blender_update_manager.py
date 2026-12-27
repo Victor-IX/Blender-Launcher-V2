@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import TYPE_CHECKING, Any
 
@@ -33,63 +32,40 @@ RELEASE_BRANCHES = frozenset({"stable", "lts"})
 
 
 class UpdateScope(IntEnum):
-    """How far an update may move from the current version. Values match the update behavior settings."""
+    """Values match the update behavior settings."""
 
     MAJOR = 0
     MINOR = 1
     PATCH = 2
 
 
-@dataclass
-class BlenderUpdates:
-    """Downloads an installed build can be updated to."""
-
-    default: Any | None = None
-    """The update matching the update behavior set in the settings"""
-
-    by_scope: dict[UpdateScope, Any] = field(default_factory=dict)
-    """The latest update of each scope, holding only the scopes that lead to a distinct version"""
-
-    configured_scope: UpdateScope = UpdateScope.PATCH
-
-    @property
-    def choices(self) -> dict[UpdateScope, Any]:
-        """The updates allowed by the update behavior set in the settings"""
-        return {scope: download for scope, download in self.by_scope.items() if scope >= self.configured_scope}
-
-
 def available_blender_updates(
     current_build_info: BuildInfo,
     available_downloads: list[Any],
     widgets: Any,
-) -> BlenderUpdates:
-    """
-    Check available updates only for branches matching the settings.
-    """
+) -> dict[UpdateScope, Any]:
+    """Get the latest update of each scope allowed by the settings."""
     current_branch = current_build_info.branch
 
     if not _branch_visibility(current_branch):
-        return BlenderUpdates()
+        return {}
 
-    configured_scope = UpdateScope(_get_update_behavior(current_branch))
-    found = {
-        scope: _new_version_available(current_build_info, available_downloads, widgets, scope) for scope in UpdateScope
-    }
-    # The latest build of a major series can share the minor of the current build, making it a mere patch update
-    by_scope = {
-        scope: download
-        for scope, download in found.items()
-        if download is not None and get_update_scope(current_build_info, download) == scope
-    }
+    updates = {}
+    for scope in UpdateScope:
+        if scope < _get_update_behavior(current_branch):
+            continue
+        download = _new_version_available(current_build_info, available_downloads, widgets, scope)
+        # The latest major or minor update can be a smaller one, which its own scope already covers
+        if download is not None and get_update_scope(current_build_info, download) == scope:
+            updates[scope] = download
 
-    default = found[configured_scope]
-    if default is not None:
+    if updates:
+        versions = ", ".join(str(download.build_info.full_semversion) for download in updates.values())
         logger.info(
-            f"Found update {default.build_info.full_semversion} "
-            f"available for {current_build_info.full_semversion} in the {current_branch} branch."
+            f"Found updates {versions} available for {current_build_info.full_semversion} in the {current_branch} branch."
         )
 
-    return BlenderUpdates(default, by_scope, configured_scope)
+    return updates
 
 
 def _branch_visibility(current_branch: str) -> bool:
@@ -136,11 +112,7 @@ def _new_version_available(
     widgets: Any,
     update_behavior: int | None = None,
 ) -> Any | None:
-    """
-    Find available updates based on version or newer builds of same version.
-
-    Uses the update behavior set in the settings if none is given.
-    """
+    """Find available updates based on version or newer builds of same version."""
     if current_build_info.is_bfa_dev:
         candidates = [
             download
@@ -259,8 +231,6 @@ def _is_newer_build(download_info: BuildInfo, current_info: BuildInfo) -> bool:
 
 
 def get_update_scope(current_build_info: BuildInfo, update_download) -> UpdateScope:
-    """Get the highest version component changed by the update."""
-
     # Downloaded dev builds are versioned by date until installed, so their versions are not comparable
     if current_build_info.is_bfa_dev or update_download.build_info.is_bfa_dev:
         return UpdateScope.PATCH

@@ -61,9 +61,6 @@ class PopupButton(StrEnum):
     KEEP_BOTH_VERSIONS = "act.keep_both_versions"
     MOVE_TO_NEW = "act.move_to_new"
     REMOVE_SETTINGS = "act.remove_settings"
-    MAJOR = "act.major"
-    MINOR = "act.minor"
-    PATCH = "act.patch"
 
     @staticmethod
     def info() -> list[PopupButton]:
@@ -81,7 +78,7 @@ class PopupButton(StrEnum):
 class PopupWindow(BaseWindow):
     accepted = Signal()
     cancelled = Signal()
-    custom_signal = Signal(PopupButton)
+    custom_signal = Signal(object)
 
     def __init__(
         self,
@@ -89,7 +86,7 @@ class PopupWindow(BaseWindow):
         popup_type: PopupType,
         icon: PopupIcon,
         message: str,
-        buttons: PopupButton | list[PopupButton] | None = None,
+        buttons: PopupButton | list[PopupButton | str] | None = None,
     ):
         """
         Popup class.
@@ -99,6 +96,7 @@ class PopupWindow(BaseWindow):
             icon: Icon variant to show in the popup.
             message: Message text to display.
             buttons: Button choice(s) shown in the popup. Defaults to ``PopupButton.default()``.
+                Plain strings are displayed as is.
         """
         super().__init__()
 
@@ -110,7 +108,7 @@ class PopupWindow(BaseWindow):
         elif isinstance(buttons, PopupButton):
             buttons = [buttons]
 
-        self.btns: list[PopupButton] = buttons
+        self.btns: list[PopupButton | str] = buttons
 
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self.setWindowTitle(t(self.ptype.value))
@@ -177,13 +175,13 @@ class PopupWindow(BaseWindow):
 
         self.PopupLayout.addLayout(button_layout)
 
-    def _create_button(self, btn: PopupButton, callback):
-        button = QPushButton(t(btn.value))
+    def _create_button(self, btn: PopupButton | str, callback):
+        button = QPushButton(t(btn.value) if isinstance(btn, PopupButton) else btn)
         button.setProperty("Popup", True)
         button.clicked.connect(lambda _, lbl=btn: callback(lbl) if callback == self._custom_signal else callback())
         return button
 
-    def _custom_signal(self, label: PopupButton):
+    def _custom_signal(self, label: PopupButton | str):
         self.custom_signal.emit(label)
         self.close()
 

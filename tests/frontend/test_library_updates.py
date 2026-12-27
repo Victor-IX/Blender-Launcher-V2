@@ -11,7 +11,7 @@ from modules import blender_update_manager
 from modules.blender_update_manager import UpdateScope, available_blender_updates
 from modules.build_info import BuildInfo
 from modules.icons import Icons
-from PySide6.QtWidgets import QCheckBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QPushButton, QWidget
 from widgets import library_widget
 from widgets.library_widget import LibraryWidget
 from windows.popup_window import Popup
@@ -48,34 +48,40 @@ def behavior(monkeypatch):
 
 
 def versions(updates):
-    return {scope: d.build_info.subversion for scope, d in updates.by_scope.items()}
+    return {scope: d.build_info.subversion for scope, d in updates.items()}
 
 
 DOWNLOADS = ("4.2.1", "4.2.8", "4.2.9", "4.4.0", "4.5.2", "5.0.0", "5.1.0")
 
 
-def test_every_scope_is_offered(behavior):
+@pytest.mark.parametrize(
+    ("scope", "expected"),
+    [
+        (MAJOR, {MAJOR: "5.1.0", MINOR: "4.5.2", PATCH: "4.2.9"}),
+        (MINOR, {MINOR: "4.5.2", PATCH: "4.2.9"}),
+        (PATCH, {PATCH: "4.2.9"}),
+    ],
+)
+def test_scopes_allowed_by_settings_are_offered(behavior, scope, expected):
+    behavior(scope)
     updates = available_blender_updates(build("4.2.1"), [download(v) for v in DOWNLOADS], installed("4.2.1"))
-    assert versions(updates) == {MAJOR: "5.1.0", MINOR: "4.5.2", PATCH: "4.2.9"}
-    assert updates.default is updates.by_scope[MAJOR]
+    assert versions(updates) == expected
 
 
 def test_older_scopes_are_offered_when_latest_major_is_installed(behavior):
     widgets = installed("4.2.1", "5.1.0")
     updates = available_blender_updates(build("4.2.1"), [download(v) for v in DOWNLOADS], widgets)
-    assert updates.default is None
     assert versions(updates) == {MINOR: "4.5.2", PATCH: "4.2.9"}
 
 
 def test_same_download_is_offered_once(behavior):
     updates = available_blender_updates(build("5.1.0"), [download("5.1.1")], installed("5.1.0"))
     assert versions(updates) == {PATCH: "5.1.1"}
-    assert updates.default is updates.by_scope[PATCH]
 
 
 def test_newer_build_of_same_version_is_a_patch(behavior):
     updates = available_blender_updates(build("5.1.0"), [download("5.1.0", day=2)], installed("5.1.0"))
-    assert list(updates.by_scope) == [PATCH]
+    assert list(updates) == [PATCH]
 
 
 @pytest.mark.parametrize("scope", [MAJOR, MINOR])
@@ -108,8 +114,7 @@ def test_stable_build_updates_to_lts(behavior):
 def test_hidden_branch_has_no_updates(behavior, monkeypatch):
     monkeypatch.setattr(blender_update_manager, "_branch_visibility", lambda _branch: False)
     updates = available_blender_updates(build("4.2.1"), [download("5.1.0")], installed("4.2.1"))
-    assert updates.default is None
-    assert not updates.by_scope
+    assert not updates
 
 
 @pytest.fixture
@@ -124,36 +129,30 @@ def widget(behavior, qapplication, tmp_path):
     launcher.deleteLater()
 
 
-def menu_entries(w: LibraryWidget):
-    updates = [w.updateBlenderBuildAction, *w.updateScopeActions.values()]
-    return [a.text() for a in w.menu.actions() if a in updates and a.isVisible()]
-
-
 def is_button_shown(w: LibraryWidget):
+    assert w.updateBlenderBuildAction.isVisible() == (not w.updateButton.isHidden())
     return not w.updateButton.isHidden()
 
 
-def test_menu_offers_updates_without_button(widget):
+def test_update_button_is_shown_when_latest_major_is_installed(widget):
     widget.check_for_updates([download(v) for v in DOWNLOADS])
-    assert not is_button_shown(widget)
-    entries = menu_entries(widget)
-    assert len(entries) == 2
-    assert "4.5.2" in entries[0]
-    assert "4.2.9" in entries[1]
+    assert is_button_shown(widget)
+    widget.updateButton.click()
+    assert widget._update_popup.btns == ["4.5.2", "4.2.9", Popup.Button.CANCEL]
+    widget._update_popup._cancel()
 
 
-def test_menu_update_keeps_its_target_until_finished(widget):
+def test_update_keeps_its_target_until_finished(widget):
     widget.list_widget.items.return_value = installed("4.2.1")
     downloads = {v: download(v) for v in DOWNLOADS}
     widget.check_for_updates(list(downloads.values()))
     assert is_button_shown(widget)
-    assert len(menu_entries(widget)) == 3
 
-    widget.updateScopeActions[PATCH].trigger()
+    widget.updateBlenderBuildAction.trigger()
+    widget._update_popup._custom_signal("4.2.9")
     downloads["4.2.9"].init_downloader.assert_called_once_with(updating_widget=widget)
     downloads["5.1.0"].init_downloader.assert_not_called()
     assert not is_button_shown(widget)
-    assert not menu_entries(widget)
 
     # The library is checked again before the old build is removed
     widget.check_for_updates(list(downloads.values()))
@@ -164,28 +163,26 @@ def test_menu_update_keeps_its_target_until_finished(widget):
 
     widget.update_finished()
     assert is_button_shown(widget)
-    assert len(menu_entries(widget)) == 3
 
 
 def test_frozen_build_has_no_updates(widget):
     widget.build_info.is_frozen = True
     widget.check_for_updates([download(v) for v in DOWNLOADS])
     assert not is_button_shown(widget)
-    assert not menu_entries(widget)
 
 
-def test_hidden_update_button_hides_menu_entries(widget, monkeypatch):
+def test_hidden_update_button_hides_menu_entry(widget, monkeypatch):
     monkeypatch.setattr(library_widget, "get_show_update_button", lambda: False)
     widget.check_for_updates([download(v) for v in DOWNLOADS])
-    assert not menu_entries(widget)
+    assert not is_button_shown(widget)
 
 
 @pytest.mark.parametrize(
     ("scope", "button", "expected"),
     [
-        (MAJOR, Popup.Button.MAJOR, "5.1.0"),
-        (MAJOR, Popup.Button.PATCH, "4.2.9"),
-        (MINOR, Popup.Button.MINOR, "4.5.2"),
+        (MAJOR, "5.1.0", "5.1.0"),
+        (MAJOR, "4.2.9", "4.2.9"),
+        (MINOR, "4.5.2", "4.5.2"),
         (MAJOR, Popup.Button.CANCEL, None),
     ],
 )
@@ -197,9 +194,9 @@ def test_update_button_asks_for_version(widget, behavior, scope, button, expecte
     widget.updateButton.click()
 
     popup = widget._update_popup
-    assert (Popup.Button.MAJOR in popup.btns) == (scope == MAJOR)
-    assert "4.2.9" in popup.message
-    popup._custom_signal(button)
+    buttons = {b.text(): b for b in popup.findChildren(QPushButton) if b.text()}
+    assert list(buttons) == [*(["5.1.0"] if scope == MAJOR else []), "4.5.2", "4.2.9", t("act.cancel")]
+    buttons[t(button)].click()
     assert [d.build_info.subversion for d in downloads if d.init_downloader.called] == ([expected] if expected else [])
     assert is_button_shown(widget) == (expected is None)
 
@@ -208,6 +205,7 @@ def test_update_button_skips_popup_for_single_choice(widget, behavior):
     behavior(PATCH)
     downloads = {v: download(v) for v in DOWNLOADS}
     widget.check_for_updates(list(downloads.values()))
+    assert "4.2.9" in widget.updateBlenderBuildAction.text()
     widget.updateButton.click()
     downloads["4.2.9"].init_downloader.assert_called_once_with(updating_widget=widget)
 

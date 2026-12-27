@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 from i18n import t
 from items.base_list_widget_item import BaseListWidgetItem
 from modules.blender_update_manager import (
-    BlenderUpdates,
     UpdateScope,
     available_blender_updates,
     is_major_version_update,
@@ -101,8 +100,7 @@ class LibraryWidget(BaseBuildWidget):
         self.child_widget = None
         self.parent_widget = parent_widget
         self.move_portable_settings = False
-        self._updates = BlenderUpdates()
-        # The download this build is currently being updated to
+        self._updates: dict[UpdateScope, DownloadWidget] = {}
         self._update_target: DownloadWidget | None = None
 
         self.destroyed.connect(lambda: self._destroyed())
@@ -221,19 +219,9 @@ class LibraryWidget(BaseBuildWidget):
 
         self.updateBlenderBuildAction = QAction(t("act.a.update"))
         self.updateBlenderBuildAction.setIcon(self.launcher.icons.update)
-        self.updateBlenderBuildAction.triggered.connect(lambda: self.trigger_update_download(self._updates.default))
+        self.updateBlenderBuildAction.triggered.connect(self._choose_update)
         self.updateBlenderBuildAction.setToolTip(t("act.a.update_tooltip"))
         self.updateBlenderBuildAction.setVisible(False)
-
-        self.updateScopeActions: dict[UpdateScope, QAction] = {}
-        for scope in UpdateScope:
-            action = QAction(self)
-            action.setIcon(self.launcher.icons.update)
-            action.triggered.connect(
-                lambda _checked=False, scope=scope: self.trigger_update_download(self._updates.by_scope[scope])
-            )
-            action.setVisible(False)
-            self.updateScopeActions[scope] = action
 
         self.fetchPrNameAction = QAction(t("act.a.fetch_pr_name"))
         self.fetchPrNameAction.triggered.connect(self.fetch_pr_name)
@@ -298,7 +286,6 @@ class LibraryWidget(BaseBuildWidget):
         self.menu.addAction(self.addToFavoritesAction)
         self.menu.addAction(self.removeFromFavoritesAction)
         self.menu.addAction(self.updateBlenderBuildAction)
-        self.menu.addActions(list(self.updateScopeActions.values()))
         self.menu.addMenu(self.debugMenu)
 
         if self.parent_widget is not None:
@@ -536,27 +523,16 @@ class LibraryWidget(BaseBuildWidget):
         logger.debug(f"Update finished for {self.link.name}")
 
     def _refresh_update_controls(self):
-        """Sync the update button and menu entries with the available updates."""
-        updates = self._updates
-        # An ongoing update must finish or be cancelled before starting another one
-        if self._update_target is not None or not get_show_update_button():
-            updates = BlenderUpdates()
+        can_update = bool(self._updates) and self._update_target is None and get_show_update_button()
 
-        has_default = updates.default is not None
-        self.updateButton.setVisible(has_default)
-        self.launchButton.setFixedWidth(70 if has_default else 95)
-        self.updateBlenderBuildAction.setVisible(has_default)
-        if updates.default is not None:
-            self.updateBlenderBuildAction.setText(f"{t('act.a.update')} ({updates.default.build_info.display_version})")
-
-        for scope, action in self.updateScopeActions.items():
-            download = updates.by_scope.get(scope)
-            # The default update already has its own entry
-            action.setVisible(download is not None and download is not updates.default)
-            if download is not None:
-                action.setText(
-                    t(f"act.a.update_{scope.name.lower()}", version=download.build_info.display_version),
-                )
+        self.updateButton.setVisible(can_update)
+        self.launchButton.setFixedWidth(70 if can_update else 95)
+        self.updateBlenderBuildAction.setVisible(can_update)
+        label = t("act.a.update")
+        if len(self._updates) == 1:
+            (download,) = self._updates.values()
+            label += f" ({download.build_info.display_version})"
+        self.updateBlenderBuildAction.setText(label)
 
     def check_for_updates(self, available_downloads):
         logger.debug(
@@ -565,26 +541,24 @@ class LibraryWidget(BaseBuildWidget):
 
         # Skip update check if build is frozen
         if self.build_info.is_frozen:
-            self._updates = BlenderUpdates()
+            self._updates = {}
         else:
             self._updates = available_blender_updates(self.build_info, available_downloads, self.list_widget.items())
 
         self._refresh_update_controls()
-        return self._updates.default is not None
+        return bool(self._updates)
 
     @Slot()
     def _choose_update(self):
-        """Update to the available version, asking which one if there are several."""
-        choices = {Popup.Button[scope.name]: download for scope, download in self._updates.choices.items()}
-        if len(choices) < 2:
-            self.trigger_update_download(self._updates.default)
+        choices = {download.build_info.display_version: download for download in self._updates.values()}
+        if len(choices) == 1:
+            self.trigger_update_download(*choices.values())
             return
 
-        versions = "\n".join(f"{t(btn.value)}: {d.build_info.display_version}" for btn, d in choices.items())
         self._update_popup = Popup.Window(
             popup_type=Popup.Type.Setup,
             icon=Popup.Icon.INFO,
-            message=t("msg.popup.choose_update", current=self.build_info.display_version) + "\n" + versions,
+            message=t("msg.popup.choose_update", current=self.build_info.display_version),
             buttons=[*choices, Popup.Button.CANCEL],
         )
         self._update_popup.custom_signal.connect(
@@ -592,7 +566,6 @@ class LibraryWidget(BaseBuildWidget):
         )
 
     def trigger_update_download(self, target: DownloadWidget):
-        """Update this build to the target, asking what to do with the portable settings if there are any."""
         if self.make_portable_path().is_dir():
             self._show_portable_settings_dialog(target)
         else:
@@ -737,7 +710,7 @@ class LibraryWidget(BaseBuildWidget):
         else:
             self.build_info.is_frozen = True
             self.freezeUpdate.setText(t("act.a.freeze.rem"))
-            self._updates = BlenderUpdates()
+            self._updates = {}
             self._refresh_update_controls()
 
         self.write_build_info()

@@ -41,9 +41,6 @@ general_folder: Ouvrir le dossier de configuration général
 keep_both_versions: Garder les deux versions
 move_to_new: Déplacer vers la nouvelle version
 remove_settings: Supprimer les paramètres
-major: Majeure
-minor: Mineure
-patch: Correctif
 
 reload: Recharger
 reload_tooltip: Recharger les builds personnalisés depuis le disque
@@ -85,9 +82,6 @@ a:
     rem: Retirer des favoris
   update: Mettre à jour le build Blender
   update_tooltip: Mettre à jour ce build vers la dernière version
-  update_major: Mettre à jour vers la dernière version majeure (%{version})
-  update_minor: Mettre à jour vers la dernière version mineure (%{version})
-  update_patch: Mettre à jour vers le dernier correctif (%{version})
   d:
     d: Débogage
     log: Journal de débogage

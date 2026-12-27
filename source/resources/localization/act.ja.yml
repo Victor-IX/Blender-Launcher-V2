@@ -41,9 +41,6 @@ general_folder: 全般設定フォルダを開く
 keep_both_versions: 両方のバージョンを保持
 move_to_new: 新しいバージョンに移動
 remove_settings: 設定を削除
-major: メジャー
-minor: マイナー
-patch: パッチ
 
 reload: 再読み込み
 reload_tooltip: カスタムビルドをディスクから再読み込み
@@ -88,9 +85,6 @@ a:
     rem: お気に入りから削除
   update: Blenderビルドを更新
   update_tooltip: このビルドを最新バージョンに更新
-  update_major: 最新のメジャーバージョンに更新 (%{version})
-  update_minor: 最新のマイナーバージョンに更新 (%{version})
-  update_patch: 最新のパッチに更新 (%{version})
   d:
     d: デバッグ
     log: デバッグログ
