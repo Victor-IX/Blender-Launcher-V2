@@ -5,15 +5,17 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 import utils.i18n_init  # noqa: F401 -- loads the translations
+from i18n import t
 from items.base_list_widget_item import BaseListWidgetItem
 from modules import blender_update_manager
 from modules.blender_update_manager import UpdateScope, available_blender_updates
 from modules.build_info import BuildInfo
 from modules.icons import Icons
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QCheckBox, QWidget
 from widgets import library_widget
 from widgets.library_widget import LibraryWidget
 from windows.popup_window import Popup
+from windows.settings_window import blender_builds_tab
 
 MAJOR, MINOR, PATCH = UpdateScope
 
@@ -74,6 +76,33 @@ def test_same_download_is_offered_once(behavior):
 def test_newer_build_of_same_version_is_a_patch(behavior):
     updates = available_blender_updates(build("5.1.0"), [download("5.1.0", day=2)], installed("5.1.0"))
     assert list(updates.by_scope) == [PATCH]
+
+
+@pytest.mark.parametrize("scope", [MAJOR, MINOR])
+def test_installed_builds_of_other_branches_do_not_hide_updates(behavior, scope):
+    behavior(scope)
+    current = build("5.1.2", branch="stable")
+    widgets = [SimpleNamespace(build_info=b) for b in (current, build("5.3.1"), build("5.4.0"))]
+    updates = available_blender_updates(current, [download("5.3.1", branch="stable")], widgets)
+    assert versions(updates) == {MINOR: "5.3.1"}
+
+
+@pytest.mark.parametrize("scope", [MAJOR, MINOR])
+def test_stable_and_lts_builds_update_to_the_latest_release(behavior, scope):
+    behavior(scope)
+    current = [build("5.1.2", branch="stable"), *(build(v, branch="lts") for v in ("5.2.0", "5.2.1", "5.2.6"))]
+    widgets = [SimpleNamespace(build_info=b) for b in current]
+    downloads = [download("5.2.6", branch="lts"), download("5.3.1", branch="stable")]
+    for info in current:
+        updates = available_blender_updates(info, downloads, widgets)
+        assert versions(updates) == {MINOR: "5.3.1"}
+
+
+def test_stable_build_updates_to_lts(behavior):
+    updates = available_blender_updates(
+        build("4.4.0", branch="stable"), [download("4.5.2", branch="lts")], installed("4.4.0")
+    )
+    assert versions(updates) == {MINOR: "4.5.2"}
 
 
 def test_hidden_branch_has_no_updates(behavior, monkeypatch):
@@ -181,3 +210,23 @@ def test_update_button_skips_popup_for_single_choice(widget, behavior):
     widget.check_for_updates(list(downloads.values()))
     widget.updateButton.click()
     downloads["4.2.9"].init_downloader.assert_called_once_with(updating_widget=widget)
+
+
+def test_changing_update_settings_checks_library(qapplication, monkeypatch):
+    calls = []
+    for name in ("set_update_behavior", "set_stable_update_behavior", "set_show_update_button"):
+        monkeypatch.setattr(blender_builds_tab, name, lambda value, name=name: calls.append((name, value)))
+    launcher = QWidget()
+    launcher.check_library_for_updates = lambda: calls.append("check")
+    tab = blender_builds_tab.BlenderBuildsTabWidget(launcher)
+
+    tab.UpdateBehavior.activated.emit(0)
+    tab.UpdateStableBehavior.activated.emit(1)
+    assert calls == [("set_update_behavior", 0), "check", ("set_stable_update_behavior", 1), "check"]
+
+    calls.clear()
+    label = t("settings.blender_builds.show_update_button")
+    checkbox = next(c for c in tab.findChildren(QCheckBox) if c.text() == label)
+    checkbox.click()
+    assert calls == [("set_show_update_button", checkbox.isChecked()), "check"]
+    launcher.deleteLater()

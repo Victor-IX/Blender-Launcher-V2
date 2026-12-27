@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger()
 
+RELEASE_BRANCHES = frozenset({"stable", "lts"})
+
 
 class UpdateScope(IntEnum):
     """How far an update may move from the current version. Values match the update behavior settings."""
@@ -113,7 +115,7 @@ def _branch_visibility(current_branch: str) -> bool:
         get_show_upbge_weekly_update_button() if get_use_advanced_update_button() else get_show_update_button()
     )
 
-    if current_branch in {"stable", "lts"} and stable_update_button_visibility:
+    if current_branch in RELEASE_BRANCHES and stable_update_button_visibility:
         return True
     elif current_branch == "daily" and daily_update_button_visibility:
         return True
@@ -152,8 +154,12 @@ def _new_version_available(
     current_version = current_build_info.semversion.replace(prerelease=None)
     current_branch = current_build_info.branch
 
-    # Dev builds carry the version of the next release, which would hide that release from stable updates
-    widgets = [widget for widget in widgets if not widget.build_info.is_bfa_dev]
+    update_branches = RELEASE_BRANCHES if current_branch in RELEASE_BRANCHES else {current_branch}
+
+    # Daily and dev builds are ahead of releases, so counting them would hide release updates
+    widgets = [
+        widget for widget in widgets if widget.build_info.branch in update_branches and not widget.build_info.is_bfa_dev
+    ]
     installed_hashes = {widget.build_info.build_hash for widget in widgets}
     installed_versions = {widget.build_info.semversion.replace(prerelease=None) for widget in widgets}
 
@@ -165,7 +171,7 @@ def _new_version_available(
     best_hash_download = None
     best_hash_timestamp = None
 
-    branch_downloads = [d for d in available_downloads if d.build_info.branch == current_branch]
+    branch_downloads = [d for d in available_downloads if d.build_info.branch in update_branches]
 
     for download in branch_downloads:
         build_info = download.build_info
@@ -295,7 +301,7 @@ def _get_update_behavior(
         get_upbge_weekly_update_behavior() if get_use_advanced_update_button() else get_update_behavior()
     )
 
-    if current_branch in {"stable", "lts"}:
+    if current_branch in RELEASE_BRANCHES:
         return stable_update_behavior
     elif current_branch == "daily":
         return daily_update_behavior

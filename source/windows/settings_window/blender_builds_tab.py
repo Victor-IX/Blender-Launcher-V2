@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from i18n import t
 from modules.bl_api_manager import dropdown_blender_version
@@ -100,6 +100,8 @@ from widgets.repo_group import RepoGroup
 from .settings_form_widget import SettingsFormWidget
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from windows.main_window import BlenderLauncher
 
 
@@ -182,47 +184,47 @@ class BlenderBuildsTabWidget(SettingsFormWidget):
             with grp.checked_hgroup(
                 "settings.blender_builds.show_update_button",
                 default=get_show_update_button(),
-                setter=self.show_update_button,
+                setter=self.then_check_updates(self.show_update_button),
             ) as update_group:
                 self.UpdateBehavior = update_group.add(QComboBox())
                 self.UpdateBehavior.addItems(list(update_behavior.keys()))
                 self.UpdateBehavior.setToolTip(t("settings.blender_builds.update_behavior_tooltip"))
                 self.UpdateBehavior.setCurrentIndex(get_update_behavior())
-                self.UpdateBehavior.activated.connect(set_update_behavior)
+                self.UpdateBehavior.activated.connect(self.then_check_updates(set_update_behavior))
 
             # Advanced Update
             with grp.checked_vgroup(
                 "settings.blender_builds.use_advanced_update_button",
                 default=get_use_advanced_update_button(),
-                setter=set_use_advanced_update_button,
+                setter=self.then_check_updates(set_use_advanced_update_button),
                 margin=True,
             ) as advanced:
                 with advanced.checked_hgroup(
                     "settings.blender_builds.show_stable_update_button",
                     default=get_show_stable_update_button(),
-                    setter=set_show_stable_update_button,
+                    setter=self.then_check_updates(set_show_stable_update_button),
                 ) as stable:
                     self.UpdateStableBehavior = stable.add(QComboBox())
                     self.UpdateStableBehavior.addItems(list(update_behavior.keys()))
                     self.UpdateStableBehavior.setToolTip(t("settings.blender_builds.update_stable_behavior_tooltip"))
                     self.UpdateStableBehavior.setCurrentIndex(get_stable_update_behavior())
-                    self.UpdateStableBehavior.activated.connect(set_stable_update_behavior)
+                    self.UpdateStableBehavior.activated.connect(self.then_check_updates(set_stable_update_behavior))
 
                 with advanced.checked_hgroup(
                     "settings.blender_builds.show_daily_update_button",
                     default=get_show_daily_update_button(),
-                    setter=set_show_daily_update_button,
+                    setter=self.then_check_updates(set_show_daily_update_button),
                 ) as daily:
                     self.UpdateDailyBehavior = daily.add(QComboBox())
                     self.UpdateDailyBehavior.addItems(list(update_behavior.keys()))
                     self.UpdateDailyBehavior.setToolTip(t("settings.blender_builds.update_daily_behavior_tooltip"))
                     self.UpdateDailyBehavior.setCurrentIndex(get_daily_update_behavior())
-                    self.UpdateDailyBehavior.activated.connect(set_daily_update_behavior)
+                    self.UpdateDailyBehavior.activated.connect(self.then_check_updates(set_daily_update_behavior))
 
                 with advanced.checked_hgroup(
                     "settings.blender_builds.show_experimental_update_button",
                     default=get_show_experimental_update_button(),
-                    setter=set_show_experimental_update_button,
+                    setter=self.then_check_updates(set_show_experimental_update_button),
                 ) as exp:
                     self.UpdateExperimentalBehavior = exp.add(QComboBox())
                     self.UpdateExperimentalBehavior.addItems(list(update_behavior.keys()))
@@ -230,23 +232,25 @@ class BlenderBuildsTabWidget(SettingsFormWidget):
                         t("settings.blender_builds.update_experimental_behavior_tooltip")
                     )
                     self.UpdateExperimentalBehavior.setCurrentIndex(get_experimental_update_behavior())
-                    self.UpdateExperimentalBehavior.activated.connect(set_experimental_update_behavior)
+                    self.UpdateExperimentalBehavior.activated.connect(
+                        self.then_check_updates(set_experimental_update_behavior)
+                    )
 
                 with advanced.checked_hgroup(
                     "settings.blender_builds.show_bfa_update_button",
                     default=get_show_bfa_update_button(),
-                    setter=set_show_bfa_update_button,
+                    setter=self.then_check_updates(set_show_bfa_update_button),
                 ) as bfa:
                     self.UpdateBFABehavior = bfa.add(QComboBox())
                     self.UpdateBFABehavior.addItems(list(update_behavior.keys()))
                     self.UpdateBFABehavior.setToolTip(t("settings.blender_builds.update_bfa_behavior_tooltip"))
                     self.UpdateBFABehavior.setCurrentIndex(get_bfa_update_behavior())
-                    self.UpdateBFABehavior.activated.connect(set_bfa_update_behavior)
+                    self.UpdateBFABehavior.activated.connect(self.then_check_updates(set_bfa_update_behavior))
 
                 with advanced.checked_hgroup(
                     "settings.blender_builds.show_upbge_stable_update_button",
                     default=get_show_upbge_stable_update_button(),
-                    setter=set_show_upbge_stable_update_button,
+                    setter=self.then_check_updates(set_show_upbge_stable_update_button),
                 ) as us:
                     self.UpdateUPBGEStableBehavior = us.add(QComboBox())
                     self.UpdateUPBGEStableBehavior.addItems(list(update_behavior.keys()))
@@ -254,12 +258,14 @@ class BlenderBuildsTabWidget(SettingsFormWidget):
                         t("settings.blender_builds.update_upbge_stable_behavior_tooltip")
                     )
                     self.UpdateUPBGEStableBehavior.setCurrentIndex(get_upbge_stable_update_behavior())
-                    self.UpdateUPBGEStableBehavior.activated.connect(set_upbge_stable_update_behavior)
+                    self.UpdateUPBGEStableBehavior.activated.connect(
+                        self.then_check_updates(set_upbge_stable_update_behavior)
+                    )
 
                 with advanced.checked_hgroup(
                     "settings.blender_builds.show_upbge_weekly_update_button",
                     default=get_show_upbge_weekly_update_button(),
-                    setter=set_show_upbge_weekly_update_button,
+                    setter=self.then_check_updates(set_show_upbge_weekly_update_button),
                 ) as us:
                     self.UpdateUPBGEWeeklyBehavior = us.add(QComboBox())
                     self.UpdateUPBGEWeeklyBehavior.addItems(list(update_behavior.keys()))
@@ -267,7 +273,9 @@ class BlenderBuildsTabWidget(SettingsFormWidget):
                         t("settings.blender_builds.update_upbge_weekly_behavior_tooltip")
                     )
                     self.UpdateUPBGEWeeklyBehavior.setCurrentIndex(get_upbge_weekly_update_behavior())
-                    self.UpdateUPBGEWeeklyBehavior.activated.connect(set_upbge_weekly_update_behavior)
+                    self.UpdateUPBGEWeeklyBehavior.activated.connect(
+                        self.then_check_updates(set_upbge_weekly_update_behavior)
+                    )
 
             # Mark As Favorite
             with grp.checked_hgroup(
@@ -391,6 +399,13 @@ class BlenderBuildsTabWidget(SettingsFormWidget):
     def update_use_nohup(self, is_checked):
         self.UseNohup.setEnabled(is_checked)
         set_use_nohup(is_checked)
+
+    def then_check_updates(self, setter: Callable[[Any], None]) -> Callable[[Any], None]:
+        def set_and_check(value):
+            setter(value)
+            self.launcher.check_library_for_updates()
+
+        return set_and_check
 
     def show_update_button(self, is_checked):
         self.UpdateBehavior.setEnabled(is_checked)
