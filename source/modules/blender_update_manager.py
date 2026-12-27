@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
+from enum import IntEnum
 from typing import TYPE_CHECKING, Any
 
 from modules.settings import (
@@ -28,20 +30,57 @@ if TYPE_CHECKING:
 logger = logging.getLogger()
 
 
-def available_blender_update(
+class UpdateScope(IntEnum):
+    """How far an update may move from the current version. Values match the update behavior settings."""
+
+    MAJOR = 0
+    MINOR = 1
+    PATCH = 2
+
+
+@dataclass
+class BlenderUpdates:
+    """Downloads an installed build can be updated to."""
+
+    default: Any | None = None
+    """The update matching the update behavior set in the settings"""
+
+    by_scope: dict[UpdateScope, Any] = field(default_factory=dict)
+    """The latest update of each scope, holding only the scopes that lead to a distinct version"""
+
+
+def available_blender_updates(
     current_build_info: BuildInfo,
     available_downloads: list[Any],
     widgets: Any,
-):
+) -> BlenderUpdates:
     """
-    Check available update only for branches matching the settings.
+    Check available updates only for branches matching the settings.
     """
     current_branch = current_build_info.branch
 
     if not _branch_visibility(current_branch):
-        return None
+        return BlenderUpdates()
 
-    return _new_version_available(current_build_info, available_downloads, widgets)
+    configured_scope = UpdateScope(_get_update_behavior(current_branch))
+    found = {
+        scope: _new_version_available(current_build_info, available_downloads, widgets, scope) for scope in UpdateScope
+    }
+    # The latest build of a major series can share the minor of the current build, making it a mere patch update
+    by_scope = {
+        scope: download
+        for scope, download in found.items()
+        if download is not None and get_update_scope(current_build_info, download) == scope
+    }
+
+    default = found[configured_scope]
+    if default is not None:
+        logger.info(
+            f"Found update {default.build_info.full_semversion} "
+            f"available for {current_build_info.full_semversion} in the {current_branch} branch."
+        )
+
+    return BlenderUpdates(default, by_scope)
 
 
 def _branch_visibility(current_branch: str) -> bool:
@@ -86,8 +125,13 @@ def _new_version_available(
     current_build_info: BuildInfo,
     available_downloads: list[Any],
     widgets: Any,
+    update_behavior: int | None = None,
 ) -> Any | None:
-    """Find available updates based on version or newer builds of same version."""
+    """
+    Find available updates based on version or newer builds of same version.
+
+    Uses the update behavior set in the settings if none is given.
+    """
     if current_build_info.is_bfa_dev:
         candidates = [
             download
@@ -106,7 +150,8 @@ def _new_version_available(
     installed_hashes = {widget.build_info.build_hash for widget in widgets}
     installed_versions = {widget.build_info.semversion.replace(prerelease=None) for widget in widgets}
 
-    update_behavior = _get_update_behavior(current_branch)
+    if update_behavior is None:
+        update_behavior = _get_update_behavior(current_branch)
 
     best_version_download = None
     best_version = Version(0, 0, 0)
@@ -155,18 +200,7 @@ def _new_version_available(
                 best_hash_timestamp = build_info.commit_time
                 best_hash_download = download
 
-    if best_version_download:
-        logger.info(f"Found new version {best_version} available for {current_version} in the {current_branch} branch.")
-        return best_version_download
-
-    if best_hash_download:
-        logger.info(
-            f"Found new hash version {best_hash_download.build_info.build_hash} "
-            f"available for {current_version} in the {current_branch} branch."
-        )
-        return best_hash_download
-
-    return None
+    return best_version_download or best_hash_download
 
 
 def _is_better_version(
@@ -211,17 +245,26 @@ def _is_newer_build(download_info: BuildInfo, current_info: BuildInfo) -> bool:
     return download_info.commit_time > current_info.commit_time
 
 
-def is_major_version_update(current_build_info: BuildInfo, update_download) -> bool:
-    """Check if the update is a major or minor version change."""
+def get_update_scope(current_build_info: BuildInfo, update_download) -> UpdateScope:
+    """Get the highest version component changed by the update."""
 
     # Downloaded dev builds are versioned by date until installed, so their versions are not comparable
     if current_build_info.is_bfa_dev or update_download.build_info.is_bfa_dev:
-        return False
+        return UpdateScope.PATCH
 
     current_version = current_build_info.semversion.replace(prerelease=None)
     update_version = update_download.build_info.semversion.replace(prerelease=None)
 
-    return update_version.major != current_version.major or update_version.minor != current_version.minor
+    if update_version.major != current_version.major:
+        return UpdateScope.MAJOR
+    if update_version.minor != current_version.minor:
+        return UpdateScope.MINOR
+    return UpdateScope.PATCH
+
+
+def is_major_version_update(current_build_info: BuildInfo, update_download) -> bool:
+    """Check if the update is a major or minor version change."""
+    return get_update_scope(current_build_info, update_download) != UpdateScope.PATCH
 
 
 def _get_update_behavior(

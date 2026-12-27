@@ -292,22 +292,14 @@ class DownloadWidget(BaseBuildWidget):
 
         # Reset the widget's button states if this was an update download
         if self.updating_widget is not None:
-            self.updating_widget.launchButton.set_text(t("act.launch"))
-            self.updating_widget.launchButton.setEnabled(True)
-            if hasattr(self.updating_widget, "_update_download_widget"):
-                self.updating_widget.show_update_button()
-                self.updating_widget.updateButton.clicked.connect(self.updating_widget.trigger_update_download)
+            self.updating_widget.update_finished()
             self.updating_widget = None
 
     def on_permission_error(self, temp_folder: str) -> None:
         self.set_state(DownloadState.IDLE)
         self._show_idle_button()
         if self.updating_widget is not None:
-            self.updating_widget.launchButton.set_text(t("act.launch"))
-            self.updating_widget.launchButton.setEnabled(True)
-            if hasattr(self.updating_widget, "_update_download_widget"):
-                self.updating_widget.show_update_button()
-                self.updating_widget.updateButton.clicked.connect(self.updating_widget.trigger_update_download)
+            self.updating_widget.update_finished()
             self.updating_widget = None
         dlg = Popup.error(
             message=t("msg.err.download.permission", path=temp_folder),

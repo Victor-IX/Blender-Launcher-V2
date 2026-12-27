@@ -82,6 +82,9 @@ a:
     rem: 从收藏夹移除
   update: 更新Blender构建版本
   update_tooltip: 将此构建版本更新到最新版本
+  update_major: 更新到最新主版本 (%{version})
+  update_minor: 更新到最新次版本 (%{version})
+  update_patch: 更新到最新补丁版本 (%{version})
   d:
     d: 调试
     log: 调试日志

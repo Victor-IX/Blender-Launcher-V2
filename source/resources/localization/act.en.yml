@@ -85,6 +85,9 @@ a:
     rem: Remove from Favorites
   update: Update Blender Build
   update_tooltip: Update this build to the latest version
+  update_major: Update to Latest Major Version (%{version})
+  update_minor: Update to Latest Minor Version (%{version})
+  update_patch: Update to Latest Patch (%{version})
   d:
     d: Debug
     log: Debug Log

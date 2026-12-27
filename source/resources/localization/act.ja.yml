@@ -85,6 +85,9 @@ a:
     rem: お気に入りから削除
   update: Blenderビルドを更新
   update_tooltip: このビルドを最新バージョンに更新
+  update_major: 最新のメジャーバージョンに更新 (%{version})
+  update_minor: 最新のマイナーバージョンに更新 (%{version})
+  update_patch: 最新のパッチに更新 (%{version})
   d:
     d: デバッグ
     log: デバッグログ

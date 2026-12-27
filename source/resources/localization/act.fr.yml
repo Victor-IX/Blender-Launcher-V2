@@ -82,6 +82,9 @@ a:
     rem: Retirer des favoris
   update: Mettre à jour le build Blender
   update_tooltip: Mettre à jour ce build vers la dernière version
+  update_major: Mettre à jour vers la dernière version majeure (%{version})
+  update_minor: Mettre à jour vers la dernière version mineure (%{version})
+  update_patch: Mettre à jour vers le dernier correctif (%{version})
   d:
     d: Débogage
     log: Journal de débogage

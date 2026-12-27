@@ -87,6 +87,9 @@ a:
     rem: Quitar de Favoritos
   update: Actualizar versión de Blender
   update_tooltip: Actualizar esta versión a la más reciente
+  update_major: Actualizar a la última versión mayor (%{version})
+  update_minor: Actualizar a la última versión menor (%{version})
+  update_patch: Actualizar al último parche (%{version})
   d:
     d: Depurar
     log: Registro de depuración

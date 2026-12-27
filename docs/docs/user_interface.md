@@ -109,6 +109,14 @@ Build context menu can be accessed via right click on build item.
 
 :   Add selected build to Favorites page of User tab.
 
+#### Update Blender Build
+
+:   Update the selected build to the latest version allowed by the update behavior set in the settings.
+
+#### Update To Latest Major Version / Minor Version / Patch
+
+:   Update the selected build to the latest version of the given kind, regardless of the update behavior set in the settings. Only shown when such an update is available and differs from the `Update Blender Build` one.
+
 ### Debug
 
 :   Multiple option to investigate and debug the program

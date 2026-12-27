@@ -11,7 +11,12 @@ from typing import TYPE_CHECKING
 
 from i18n import t
 from items.base_list_widget_item import BaseListWidgetItem
-from modules.blender_update_manager import available_blender_update, is_major_version_update
+from modules.blender_update_manager import (
+    BlenderUpdates,
+    UpdateScope,
+    available_blender_updates,
+    is_major_version_update,
+)
 from modules.build_info import (
     BuildInfo,
     LaunchMode,
@@ -56,6 +61,7 @@ from windows.popup_window import Popup
 
 if TYPE_CHECKING:
     from widgets.base_list_widget import BaseListWidget
+    from widgets.download_widget import DownloadWidget
     from windows.main_window import BlenderLauncher
 
 logger = logging.getLogger()
@@ -95,6 +101,9 @@ class LibraryWidget(BaseBuildWidget):
         self.child_widget = None
         self.parent_widget = parent_widget
         self.move_portable_settings = False
+        self._updates = BlenderUpdates()
+        # The download this build is currently being updated to
+        self._update_target: DownloadWidget | None = None
 
         self.destroyed.connect(lambda: self._destroyed())
 
@@ -166,6 +175,7 @@ class LibraryWidget(BaseBuildWidget):
             )
         )
         self.launchButton.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.updateButton.clicked.connect(lambda: self.trigger_update_download(self._updates.default))
         self.updateButton.setCursor(Qt.CursorShape.PointingHandCursor)
 
         # Context menu
@@ -211,9 +221,19 @@ class LibraryWidget(BaseBuildWidget):
 
         self.updateBlenderBuildAction = QAction(t("act.a.update"))
         self.updateBlenderBuildAction.setIcon(self.launcher.icons.update)
-        self.updateBlenderBuildAction.triggered.connect(self.trigger_update_download)
+        self.updateBlenderBuildAction.triggered.connect(lambda: self.trigger_update_download(self._updates.default))
         self.updateBlenderBuildAction.setToolTip(t("act.a.update_tooltip"))
         self.updateBlenderBuildAction.setVisible(False)
+
+        self.updateScopeActions: dict[UpdateScope, QAction] = {}
+        for scope in UpdateScope:
+            action = QAction(self)
+            action.setIcon(self.launcher.icons.update)
+            action.triggered.connect(
+                lambda _checked=False, scope=scope: self.trigger_update_download(self._updates.by_scope[scope])
+            )
+            action.setVisible(False)
+            self.updateScopeActions[scope] = action
 
         self.fetchPrNameAction = QAction(t("act.a.fetch_pr_name"))
         self.fetchPrNameAction.triggered.connect(self.fetch_pr_name)
@@ -278,6 +298,7 @@ class LibraryWidget(BaseBuildWidget):
         self.menu.addAction(self.addToFavoritesAction)
         self.menu.addAction(self.removeFromFavoritesAction)
         self.menu.addAction(self.updateBlenderBuildAction)
+        self.menu.addActions(list(self.updateScopeActions.values()))
         self.menu.addMenu(self.debugMenu)
 
         if self.parent_widget is not None:
@@ -507,23 +528,35 @@ class LibraryWidget(BaseBuildWidget):
         self.observer.watch(proc)
 
     def update_finished(self):
-        """Reset the widget state after update completion."""
+        """Reset the widget state after an update is completed or cancelled."""
+        self._update_target = None
         self.launchButton.set_text(t("act.launch"))
         self.launchButton.setEnabled(True)
-        if hasattr(self, "_update_download_widget"):
-            delattr(self, "_update_download_widget")
+        self._refresh_update_controls()
         logger.debug(f"Update finished for {self.link.name}")
 
-    def show_update_button(self):
-        """Show update button and adjust layout."""
-        self.updateButton.show()
-        self.launchButton.setFixedWidth(70)
+    def _refresh_update_controls(self):
+        """Sync the update button and menu entries with the available updates."""
+        updates = self._updates
+        # An ongoing update must finish or be cancelled before starting another one
+        if self._update_target is not None or not get_show_update_button():
+            updates = BlenderUpdates()
 
-    def _hide_update_button(self):
-        """Hide update button and reset layout."""
-        self.updateButton.hide()
-        self.launchButton.setFixedWidth(95)
-        self.updateBlenderBuildAction.setVisible(False)
+        has_default = updates.default is not None
+        self.updateButton.setVisible(has_default)
+        self.launchButton.setFixedWidth(70 if has_default else 95)
+        self.updateBlenderBuildAction.setVisible(has_default)
+        if updates.default is not None:
+            self.updateBlenderBuildAction.setText(f"{t('act.a.update')} ({updates.default.build_info.display_version})")
+
+        for scope, action in self.updateScopeActions.items():
+            download = updates.by_scope.get(scope)
+            # The default update already has its own entry
+            action.setVisible(download is not None and download is not updates.default)
+            if download is not None:
+                action.setText(
+                    t(f"act.a.update_{scope.name.lower()}", version=download.build_info.display_version),
+                )
 
     def check_for_updates(self, available_downloads):
         logger.debug(
@@ -532,43 +565,21 @@ class LibraryWidget(BaseBuildWidget):
 
         # Skip update check if build is frozen
         if self.build_info.is_frozen:
-            self._hide_update_button()
-            return False
-
-        update = available_blender_update(self.build_info, available_downloads, self.list_widget.items())
-        if update:
-            if get_show_update_button():
-                self.show_update_button()
-                self.updateBlenderBuildAction.setVisible(True)
-            else:
-                self._hide_update_button()
-
-            self._update_download_widget = update
-
-            import warnings
-
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", RuntimeWarning)
-                self.updateButton.clicked.disconnect()
-            self.updateButton.clicked.connect(self.trigger_update_download)
-            return True
-
-        self._hide_update_button()
-        return False
-
-    def trigger_update_download(self):
-        if hasattr(self, "_update_download_widget"):
-            self._is_major_version_update = is_major_version_update(self.build_info, self._update_download_widget)
+            self._updates = BlenderUpdates()
         else:
-            self._is_major_version_update = False
+            self._updates = available_blender_updates(self.build_info, available_downloads, self.list_widget.items())
 
-        config_path = self.make_portable_path()
-        if config_path.is_dir():
-            self._show_portable_settings_dialog()
+        self._refresh_update_controls()
+        return self._updates.default is not None
+
+    def trigger_update_download(self, target: DownloadWidget):
+        """Update this build to the target, asking what to do with the portable settings if there are any."""
+        if self.make_portable_path().is_dir():
+            self._show_portable_settings_dialog(target)
         else:
-            self._proceed_with_update()
+            self._proceed_with_update(target)
 
-    def _show_portable_settings_dialog(self):
+    def _show_portable_settings_dialog(self, target: DownloadWidget):
         """Show dialog asking what to do with portable settings."""
 
         self._portable_popup = Popup.Window(
@@ -578,55 +589,38 @@ class LibraryWidget(BaseBuildWidget):
             buttons=[Popup.Button.MOVE_TO_NEW, Popup.Button.REMOVE, Popup.Button.CANCEL],
         )
 
-        self._portable_popup.custom_signal.connect(self._handle_portable_choice)
+        self._portable_popup.custom_signal.connect(lambda choice: self._handle_portable_choice(choice, target))
 
-    def _handle_portable_choice(self, choice: Popup.Button):
+    def _handle_portable_choice(self, choice: Popup.Button, target: DownloadWidget):
         """Handle the user's choice for portable settings."""
         if choice == Popup.Button.MOVE_TO_NEW:
             self.move_portable_settings = True
-            self._proceed_with_update()
+            self._proceed_with_update(target)
         elif choice == Popup.Button.REMOVE:
-            self._proceed_with_update()
-        else:  # Cancel
-            # Reset the UI state
-            self.launchButton.set_text(t("act.launch"))
-            self.launchButton.setEnabled(True)
-            if hasattr(self, "_update_download_widget") and get_show_update_button():
-                self.show_update_button()
+            self._proceed_with_update(target)
 
-    def _proceed_with_update(self):
+    def _proceed_with_update(self, target: DownloadWidget):
         """Proceed with the actual update download."""
-        if (
-            hasattr(self, "_update_download_widget") and self._update_download_widget.is_working()
-        ):  # != DownloadState.IDLE
-            version = self._update_download_widget.build_info.subversion
+        if target.is_working():  # != DownloadState.IDLE
             Popup.info(
-                message=t("msg.popup.update_already_in_progress", version=version),
+                message=t("msg.popup.update_already_in_progress", version=target.build_info.subversion),
             )
             return
 
-        self._hide_update_button()
+        self._update_target = target
+        self._refresh_update_controls()
         self.launchButton.set_text(t("act.updating"))
         self.launchButton.setEnabled(False)
 
-        if hasattr(self, "_update_download_widget"):
-            self._update_download_widget.init_downloader(updating_widget=self)
-            # Safely disconnect any existing connections
-            # Suppress RuntimeWarning for disconnecting when no connections exist
-            import warnings
-
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", RuntimeWarning)
-                self.updateButton.clicked.disconnect()
+        target.init_downloader(updating_widget=self)
 
     def confirm_major_version_update_removal(self, callback):
         """Show confirmation dialog for major version update before removing old build."""
-        if hasattr(self, "_update_download_widget"):
-            update_download_widget = self._update_download_widget
+        target = self._update_target
 
-        if update_download_widget and is_major_version_update(self.build_info, update_download_widget):
+        if target is not None and is_major_version_update(self.build_info, target):
             current_version = self.build_info.semversion.replace(prerelease=None)
-            update_version = update_download_widget.build_info.semversion.replace(prerelease=None)
+            update_version = target.build_info.semversion.replace(prerelease=None)
 
             self._confirmation_popup = Popup.warning(
                 message=t("msg.popup.major_version_update", current=current_version, update=update_version),
@@ -724,7 +718,8 @@ class LibraryWidget(BaseBuildWidget):
         else:
             self.build_info.is_frozen = True
             self.freezeUpdate.setText(t("act.a.freeze.rem"))
-            self._hide_update_button()
+            self._updates = BlenderUpdates()
+            self._refresh_update_controls()
 
         self.write_build_info()
 
