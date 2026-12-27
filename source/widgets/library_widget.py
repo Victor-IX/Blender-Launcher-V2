@@ -827,7 +827,7 @@ class LibraryWidget(BaseBuildWidget):
     @Slot()
     def remove_from_drive(self, trash=False):
         if self.parent_widget is not None:
-            self.parent_widget.remove_from_drive()
+            self.parent_widget.remove_from_drive(trash=trash)
             return
 
         path = get_library_folder() / self.link
