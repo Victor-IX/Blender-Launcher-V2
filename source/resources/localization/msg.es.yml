@@ -27,6 +27,7 @@ err:
   download:
     permission: "Error en la descarga: no hay permiso de escritura en '%{path}'. Cambia la carpeta de la biblioteca en la configuración."
   damaged: ¡La versión %{build} está dañada!
+  association: "Algunas asociaciones de archivos .blend no se pudieron actualizar y pueden apuntar a una versión eliminada."
   port:
     no_build_dir: No se encuentra el directorio de la nueva versión.
     no_settings: No se encontró ninguna configuración portable que transferir.

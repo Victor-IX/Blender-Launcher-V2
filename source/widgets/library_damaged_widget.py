@@ -82,7 +82,7 @@ class LibraryDamagedWidget(BaseBuildWidget):
     @Slot()
     def remove_from_drive(self, trash=False):
         path = get_library_folder() / self.link
-        a = RemovalTask(path, trash=trash)
+        a = RemovalTask(path, trash=trash, is_build=True)
         a.finished.connect(self.remover_completed)
         self.task.emit(a)
 

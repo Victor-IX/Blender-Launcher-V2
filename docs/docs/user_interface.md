@@ -121,6 +121,10 @@ Build context menu can be accessed via right click on build item.
 
         Registering may fail if `*.blend` files not already associated with Blender or associated with different unrelated application.
 
+    When a registered build is updated to a newer patch of the same series (e.g. 5.2.3 to 5.2.5), the registration is moved to the new build. When a build is deleted, its registration is removed.
+
+    Windows only asks for administrator rights if the build was registered for all users.
+
 #### Create Shortcut
 
 :   Create shortcut for selected build on desktop.

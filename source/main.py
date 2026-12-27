@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 import modules._resources_rc  # noqa: F401
 import utils.i18n_init  # noqa: F401
 from modules import argument_parsing as ap
+from modules.blend_association import ELEVATED_COMMAND, update_all_users
 from modules.cli_launching import cli_launch
 from modules.file_utils import retry_on_permission_error
 from modules.fonts import Fonts
@@ -157,6 +158,10 @@ def main():
         )
         subparsers.add_parser("unregister", help="Undoes the changes that `register` makes. (WIN ONLY)")
 
+        associations_parser = subparsers.add_parser(ELEVATED_COMMAND, add_help=False)
+        associations_parser.add_argument("--build", type=Path, required=True)
+        associations_parser.add_argument("--new-build", type=Path)
+
         uninstall_parser = subparsers.add_parser(
             "uninstall",
             help="Fully uninstall Blender Launcher: removes settings, registry entries, shortcuts, and cached data. (WINDOWS ONLY)",
@@ -201,6 +206,9 @@ def main():
 
     # Log Blender Launcher version
     logger.info(f"Blender Launcher Version: {version}")
+
+    if args.command == ELEVATED_COMMAND:
+        sys.exit(0 if update_all_users(args.build, args.new_build) else 1)
 
     with apply_scale_factor():
         # Create an instance of application and set its core properties

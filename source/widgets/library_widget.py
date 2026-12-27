@@ -825,13 +825,13 @@ class LibraryWidget(BaseBuildWidget):
                 widget.remove_from_drive()
 
     @Slot()
-    def remove_from_drive(self, trash=False):
+    def remove_from_drive(self, trash=False, replaced_by: Path | None = None):
         if self.parent_widget is not None:
-            self.parent_widget.remove_from_drive(trash=trash)
+            self.parent_widget.remove_from_drive(trash=trash, replaced_by=replaced_by)
             return
 
         path = get_library_folder() / self.link
-        a = RemovalTask(path, trash=trash)
+        a = RemovalTask(path, trash=trash, is_build=True, replaced_by=replaced_by)
         a.finished.connect(self.remover_completed)
         self.task.emit(a)
         self.remover_started()

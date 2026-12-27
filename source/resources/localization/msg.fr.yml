@@ -27,6 +27,7 @@ err:
   download:
     permission: "Échec du téléchargement : aucune permission d'écriture pour '%{path}'. Changez le dossier de la bibliothèque dans les Paramètres."
   damaged: Le build %{build} est endommagé !
+  association: "Certaines associations de fichiers .blend n'ont pas pu être mises à jour et peuvent pointer vers un build supprimé."
   port:
     no_build_dir: Le nouveau répertoire de build est introuvable.
     no_settings: Aucun paramètre portable trouvé à transférer.

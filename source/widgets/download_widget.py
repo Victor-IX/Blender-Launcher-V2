@@ -476,10 +476,21 @@ class DownloadWidget(BaseBuildWidget):
     def _proceed_with_removal(self, widget: LibraryWidget, should_remove: bool) -> None:
         """Actually remove the old build based on user's choice."""
         if should_remove:
-            widget.remove_from_drive(trash=True)
+            widget.remove_from_drive(trash=True, replaced_by=self._get_association_target(widget))
 
         widget.update_finished()
         self.updating_widget = None
+
+    def _get_association_target(self, old_widget: LibraryWidget) -> Path | None:
+        if self.installed is None:
+            return None
+
+        # Associations are tied to a series (e.g. 5.2), so they cannot be moved to another one
+        old_version = old_widget.build_info.semversion
+        new_version = self.installed.build_info.semversion
+        if (old_version.major, old_version.minor) != (new_version.major, new_version.minor):
+            return None
+        return self.installed.link
 
     def is_working(self):
         return self.state != DownloadState.IDLE

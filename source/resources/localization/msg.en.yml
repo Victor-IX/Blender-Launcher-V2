@@ -27,6 +27,7 @@ err:
   download:
     permission: "Download failed: no write permission for '%{path}'. Change the library folder in Settings."
   damaged: Build %{build} is damaged!
+  association: "Some .blend file associations could not be updated and may point to a removed build."
   port:
     no_build_dir: The new build directory can't be found.
     no_settings: No portable settings found to transfer.

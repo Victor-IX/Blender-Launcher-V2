@@ -27,6 +27,7 @@ err:
   download:
     permission: "下载失败：'%{path}' 没有写入权限。请在“设置”中更改库文件夹。"
   damaged: 构建版本 %{build} 已损坏！
+  association: "部分 .blend 文件关联未能更新，可能仍指向已删除的构建版本。"
   port:
     no_build_dir: 找不到新构建版本目录。
     no_settings: 没有找到可转移的便携设置。
