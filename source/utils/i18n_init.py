@@ -26,6 +26,7 @@ class Language(StrEnum):
     FRENCH = "fr"
     JAPANESE = "ja"
     CHINESE = "zh"
+    CHINESE_TRADITIONAL = "zh_TW"
 
     @property
     def display_name(self) -> str:
@@ -36,8 +37,16 @@ class Language(StrEnum):
             Language.FRENCH: "Français",
             Language.JAPANESE: "日本語",
             Language.CHINESE: "中文",
+            Language.CHINESE_TRADITIONAL: "正體中文 (台灣、香港)",
         }
         return names[self]
+
+
+def _language_from_locale(loc: str) -> str:
+    parts = loc.split(".", 1)[0].replace("-", "_").split("_")
+    if parts[0] == "zh" and "Hans" not in parts and {"Hant", "TW", "HK", "MO"} & set(parts):
+        return Language.CHINESE_TRADITIONAL
+    return parts[0]
 
 
 def _detect_os_locale() -> str:
@@ -72,7 +81,7 @@ def _detect_os_locale() -> str:
     else:
         loc = "en_US"
 
-    return loc.split("_", 1)[0]
+    return _language_from_locale(loc)
 
 
 def _get_saved_language() -> str | None:

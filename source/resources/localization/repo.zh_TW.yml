@@ -1,0 +1,29 @@
+stable_tooltip: 可用於正式製作的版本。
+daily_tooltip: 每天產生的版本。包含最新功能與錯誤修正，但可能不穩定。
+experimental_tooltip: 包含可能納入 Blender 正式版的新功能。可能非常不穩定。
+bforartists_tooltip: 以改善使用者介面為目標的熱門 Blender 衍生版本。
+upbge_tooltip: UPBGE 穩定版 - 用於遊戲開發的 Blender 衍生版本。
+upbge_weekly_tooltip: 包含最新功能的 UPBGE 每週建構版。
+
+
+visibility_tooltip: |
+  在啟動器中顯示 / 隱藏此儲存庫。
+  停用時也會自動停用擷取，
+  除非有其他儲存庫共用相同的擷取行為。
+
+download_tooltip: |
+  啟用 / 停用擷取此儲存庫。
+  若按住 SHIFT 並按下「檢查」按鈕強制檢查，
+  則無論擷取設定為何，都會下載所有可見的類別。
+
+no_builds: 找不到此類型的版本！
+
+upload_time: 上傳時間
+commit_time: 提交時間
+
+no_new_builds: 沒有新版本
+nothing: 目前沒有可顯示的內容
+version: 版本
+branch: 分支
+show_build_hash_tooltip: 點擊可顯示版本雜湊值
+show_datetime_tooltip: 點擊可顯示日期與時間

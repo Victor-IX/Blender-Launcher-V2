@@ -1,0 +1,129 @@
+# 分頁
+tabs:
+  library: 已下載版本
+  downloads: 可下載版本
+  favorites: 已收藏版本
+  stable: 穩定版
+  daily: 每日建構
+  experimental: 實驗版
+  experimental_and_patch: 實驗性與修補版本
+  custom: 自訂建構
+  upbge_weekly: UPBGE 每週建構
+
+# 彈出視窗
+ok: 確定
+accept: 接受
+cancel: 取消
+quit: 結束
+hide: 隱藏
+show: 顯示
+next: 下一步
+prev: 上一步
+back: 返回
+cont: 繼續
+finish: 完成
+"yes": "是"
+"no": "否"
+retry: 重試
+update: 更新
+later: 稍後
+open_settings: 開啟設定
+
+update_library: 將 Blender 更新至最新版本
+restart_now: 立即重新啟動
+trash: 資源回收筒
+remove: 移除
+delete: 刪除
+dont_show_again: 不再顯示
+migrate: 遷移
+overwrite: 取代
+general_folder: 開啟通用設定資料夾
+keep_both_versions: 保留兩個版本
+move_to_new: 移至新版本
+remove_settings: 移除設定
+
+reload: 重新載入
+reload_tooltip: 從磁碟重新載入自訂版本
+search: 搜尋
+after: 晚於
+before: 早於
+
+# 左側圖示
+launch: 啟動
+download: 下載
+installed: 已安裝
+lprev: " 上個檔案"
+updating: 正在更新
+deleting: 正在刪除
+init: 初始化
+
+prog:
+  downloading: 正在下載
+  extracting: 正在解壓縮
+  copying: 正在複製資料...
+  progress: "%{title}：%{progress} / %{total} MB"
+
+  reading_local: 正在讀取本地版本
+  checking: 正在檢查新版本
+  last_check: 上次檢查時間：%{time}
+
+# 動作
+a:
+  settings_win: 顯示設定視窗
+  docs: 開啟說明文件
+
+
+  prev: 開啟上個檔案
+  prev_tooltip: |
+    開啟此版本上次使用的檔案。
+    （在執行引數後加上 `--open-last`）
+    快捷鍵：Shift + 啟動，或按兩下
+  quick_launch: 加入快速啟動
+  quick_launch_rem: 從快速啟動移除
+  fav:
+    add: 加入收藏
+    rem: 從收藏移除
+  update: 更新 Blender 版本
+  update_tooltip: 更新至最新版本
+  d:
+    d: 偵錯
+    log: 偵錯記錄
+    factory: 初始啟動
+    gpu: GPU 偵錯
+    glitch: GPU 圖形異常因應措施偵錯
+  rename: 重新命名分支
+
+  register: 註冊副檔名
+  register_tooltip: 使用此版本開啟 .blend 檔案並顯示縮圖
+  register_macos: 將 Blender 加入 PATH
+  register_tooltip_macos: 透過 /etc/paths.d/ 將此版本加入 PATH（需要管理員密碼）
+  shortcut: 建立捷徑
+  symlink: 建立符號連結
+  template: 安裝範本
+  port:
+    add: 設為免安裝
+    rem: 取消免安裝
+  hash: 複製版本雜湊值
+  freeze:
+    add: 凍結更新
+    rem: 解除凍結更新
+
+  release_notes: 顯示發行備註
+  release_notes_patch: 顯示修補詳細資訊
+  release_notes_pr: 顯示 PR 詳細資訊
+  fetch_pr_name: 擷取 PR 名稱
+
+  folder_build: 顯示版本資料夾
+  config: 顯示設定資料夾
+  config_portable: 顯示免安裝設定資料夾
+
+  edit: 編輯版本資訊...
+  delete: 從磁碟刪除
+  trash: 移至資源回收筒
+
+  check: 檢查
+  check_tooltip: |
+      線上檢查新版本
+      （按住 SHIFT 可強制檢查穩定版與自動建構版本）
+
+  version_tooltip: 目前執行的 Blender Launcher 版本。點擊可檢視更新記錄。

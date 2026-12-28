@@ -1,0 +1,30 @@
+status:
+  reading: 正在讀取版本...
+  found: 找到 %{count} 個版本
+  header: 偵測到的檔頭版本為：%{version}
+
+
+help: |
+  版本查詢可使用 ^ 與 -，依新舊搜尋特定版本。
+  有效的版本查詢範例：
+
+any_v_placeholder: 任意 (*.*.*)
+
+chrono:
+  latest: 最新 (^)
+  any: 任意 (*)
+  oldest: 最舊 (-)
+
+version: 版本選擇：
+branch: 分支：
+bhash: 版本雜湊值：
+date: 日期選擇：
+
+save_current: 儲存目前的搜尋條件，供 %{short_v} 建立的 .blend 檔案使用
+
+timer: "%{time} 秒後啟動"
+errors:
+  invalid_query: 版本搜尋查詢無效：%{query}
+  invalid_position: '%{value} 必須是 ["^", "*", "-"] 其中之一'
+  hash_temporal: build_hash 無法依時間先後比對
+  branch_temporal: branch 無法依時間先後比對
