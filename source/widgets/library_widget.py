@@ -862,6 +862,7 @@ class LibraryWidget(BaseBuildWidget):
             self.child_widget.remover_completed(code)
 
         if code == 0:
+            self.launcher.quick_launch_handler.remove_quick_launch_build(self)
             self.list_widget.remove_item(self.item)
 
             return
