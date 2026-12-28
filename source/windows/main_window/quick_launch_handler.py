@@ -59,12 +59,6 @@ class QuickLaunchHandler(QObject):
         remove_quick_launch_path(path)
         self.builds_changed.emit()
 
-    def forget_quick_launch_build(self, w: LibraryWidget):
-        if w in self.quick_launch_builds:
-            self.quick_launch_builds.remove(w)
-            remove_quick_launch_path(w.link.as_posix())
-            self.builds_changed.emit()
-
     def reset(self):
         self.quick_launch_builds.clear()
         self.builds_changed.emit()

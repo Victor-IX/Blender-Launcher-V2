@@ -1144,8 +1144,6 @@ class LibraryWidget(BaseBuildWidget):
             self.parent_widget.child_widget = None
             self.parent_widget = None
 
-        self.launcher.quick_launch_handler.forget_quick_launch_build(self)
-
     @Slot(int, int, int)
     def _update_column_widths(self, version_width: int, _branch_width: int, commit_time_width: int):
         """Update column widths to match header splitter."""
