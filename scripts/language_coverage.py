@@ -132,11 +132,11 @@ def analyze_coverage(localization_dir: Path, list_missing_keys=False, language=N
 
     if language:
         # Filter to specific language if requested
-        if language.lower() not in language_files:
+        if language not in language_files:
             print(f"Error: Language '{language}' not found.")
             print(f"Available languages: {', '.join(sorted(language_files.keys()))}")
             return 1
-        languages = [language.lower()]
+        languages = [language]
         # Automatically show missing keys in single-language mode
         list_missing_keys = True
     else:

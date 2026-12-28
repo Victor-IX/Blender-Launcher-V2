@@ -1,0 +1,357 @@
+general:
+  label: 通用
+  app:
+    label: 應用程式
+    library_folder: 資源庫資料夾：
+
+    language: 語言
+    language_auto: 自動
+    language_tooltip: |
+      選取 Blender Launcher 的顯示語言。
+      「自動」會自動偵測系統語言。
+      需要重新啟動才會生效。
+      預設：自動
+
+    system_start: 系統啟動時執行
+    system_start_tooltip: |
+      系統啟動時執行此應用程式。
+      預設：關閉
+    launch_minimized: 啟動時最小化至系統匣
+    launch_minimized_tooltip: |
+      啟動應用程式時最小化至系統匣。
+      預設：關閉
+    minimize: 最小化至系統匣
+    minimize_tooltip: |
+      關閉應用程式時最小化至系統匣，而不是完全結束
+      預設：關閉
+    worker_count: 工作執行緒數量
+    worker_count_tooltip: |
+      決定可同時進行多少個 IO 作業，例如下載、刪除、解壓縮
+      預設：<CPU 數量> * (3/4)
+    worker_count_warning: （警告：數值超過 CPU 數量 %{cnt}！！）
+    prerelease: 使用預先發行版
+    prerelease_tooltip: |
+      檢查 Blender Launcher 的新版本時，一併檢查預先發行版。
+      警告：這些版本很可能有錯誤！主要用於測試新功能。
+      預設：關閉
+
+    create_shortcut: 建立 Blender Launcher %{shortcut_type}
+    shortcut_type:
+      windows: 捷徑
+      linux: Desktop 檔案
+      macos: 捷徑
+  migratel2u: 將本地設定遷移至使用者設定
+
+  file_assoc:
+    label: 檔案關聯
+
+    register: 註冊檔案關聯
+    register_tooltip: |
+      將 Blender Launcher 加入可開啟 .blend 檔案的程式列表
+
+    unregister: 取消註冊檔案關聯
+    unregister_tooltip: |
+      從可開啟 .blend 檔案的程式列表移除 Blender Launcher
+
+    launch_timer_duration: 啟動倒數時間（秒）
+    launch_timer_duration_tooltip: |
+      決定開啟 Blend 檔案時，有多少時間可以更改要啟動的版本
+      預設：3 秒
+    launch_timer_suffix:
+      "-1": "（已停用）"
+      "0": " 秒（立即）"
+      more: " 秒"
+
+  winget:
+    label: WinGet 整合
+
+    info: 向 WinGet 套件管理員註冊 Blender Launcher，以透過「winget update」啟用自動更新。
+    register: 向 WinGet 註冊
+    register_tooltip: |
+      向 WinGet 註冊此安裝版本，以便透過「winget update」更新
+    unregister: 從 WinGet 取消註冊
+    unregister_tooltip: |
+      移除此安裝版本的 WinGet 註冊
+
+  advanced:
+    label: 進階
+
+    delete_actions:
+      "0": 移至資源回收筒
+      "1": 永久刪除
+    default_delete_action: 預設刪除動作
+    default_delete_action_tooltip: |
+      設定右鍵選單中刪除版本的預設動作
+      按住 Shift 鍵可使用另一個選項
+      預設：移至資源回收筒
+
+    purge_temp: 啟動時清除暫存資料夾
+    purge_temp_tooltip: |
+      Blender Launcher 啟動時自動清除暫存下載資料夾。
+      預設：開啟
+
+    purge_temp_now: 立即清除暫存資料夾
+    purge_temp_now_tooltip: |
+        立即清除暫存下載資料夾中的所有檔案
+
+  logging:
+    label: 記錄
+    log_level: 記錄層級
+    log_level_tooltip: |
+      寫入 blender-launcher.log 的訊息詳細程度。
+      層級越低，內容越詳細（DEBUG 最詳細）。
+      需要重新啟動才會生效。
+      預設：INFO
+    open_log_folder: 開啟記錄資料夾
+    open_log_folder_tooltip: |
+      在系統檔案管理員中開啟包含 blender-launcher.log 的資料夾。
+
+
+
+appearance:
+  label: 外觀
+  window_related: 視窗相關
+  use_system_titlebar: 使用系統標題列
+  use_system_titlebar_tooltip: |
+    使用系統標題列，而不是自訂標題列
+    預設：關閉
+  dpi_scale_factor: DPI 縮放係數
+  dpi_scale_factor_overridden: DPI 縮放係數（已由 QT_SCALE_FACTOR 環境變數覆寫！）
+  dpi_scale_factor_tooltip: |
+    更改應用程式的 DPI 縮放
+    依係數縮放使用者介面，讓內容更容易閱讀、使用更舒適
+    預設：1.0
+  notifications:
+    label: 通知
+    new_builds: 有新的 Blender 版本
+    new_builds_tooltip: |
+      有新的 Blender 版本可用時顯示通知
+      預設：開啟
+    finished_downloading: 下載完成
+    finished_downloading_tooltip: |
+      下載完成時顯示通知
+      預設：開啟
+    errors: 錯誤
+    errors_tooltip: |
+      發生錯誤時顯示通知
+      預設：開啟
+  tabs:
+    label: 分頁
+    default_tab: 預設分頁
+    default_tab_tooltip: |
+      應用程式啟動時開啟的預設分頁
+      預設：已下載版本
+    sync_library_and_downloads_pages: 同步「已下載版本」與「可下載版本」頁面
+    sync_library_and_downloads_pages_tooltip: |
+      將選取的「已下載版本」分頁與對應的「可下載版本」分頁同步
+      預設：開啟
+    default_library_page: 「已下載版本」預設頁面
+    default_library_page_tooltip: |
+      「已下載版本」分頁中預設開啟的頁面
+      預設：穩定版
+    default_downloads_page: 「可下載版本」預設頁面
+    default_downloads_page_tooltip: |
+      「可下載版本」分頁中預設開啟的頁面
+      預設：穩定版
+
+connection:
+  label: 連線
+  proxy_settings: 代理
+  use_custom_tls_certificates: 使用自訂 TLS 憑證
+  use_custom_tls_certificates_tooltip: |
+    連線時使用自訂 TLS 憑證
+    預設：關閉
+  proxy_type_tooltip: |
+    連線使用的代理類型
+    預設：無
+  proxy_host_tooltip: |
+    代理伺服器的 IP 位址
+    預設：255.255.255.255
+  proxy_port_tooltip: |
+    代理伺服器的連接埠號碼
+    預設：9999
+  proxy_user_tooltip: 用於代理伺服器驗證的使用者名稱
+  proxy_password_tooltip: 用於代理伺服器驗證的密碼
+  authentication_settings: 連線驗證
+  user_id: 使用者 ID
+  user_id_tooltip: |
+    用於 Blender 網站驗證的使用者 ID
+    預設：隨機 UUID
+    格式：8-64 個字元 (a-z, A-Z, 0-9, -)
+  github_token: GitHub 權杖
+  github_token_tooltip: |
+    選填：GitHub 個人存取權杖，用於避免速率限制
+    適合經常向 GitHub API 發出要求時使用
+    不需要時請留空
+  github_token_info_button_tooltip: 點擊可檢視 GitHub 權杖說明文件
+  proxy_type: 類型
+  proxy_ip: IP
+  proxy_host: 主機
+  proxy_port: 連接埠
+  proxy_user: 代理使用者
+  proxy_password: 密碼
+
+  keyring_unavailable_title: 金鑰圈無法使用
+  keyring_unavailable_message: |
+    無法將 GitHub 權杖儲存至安全的系統金鑰圈。
+
+    權杖已改為儲存在設定檔中。
+    這種方式不如金鑰圈安全。
+
+    建議為系統安裝金鑰圈支援。
+
+blender_builds:
+  label: Blender 版本
+  visibility_and_downloading: 可見性與下載
+  checking_for_builds: 檢查新版本
+  minimum_stable_blender_version_tooltip: |
+    要抓取的最低 Blender 穩定版版本
+    預設：3.2
+  check_automatically: 自動檢查
+  check_automatically_tooltip: |
+    自動檢查新的 Blender 版本
+    預設：關閉
+  new_builds_check_frequency_tooltip: |
+    檢查新 Blender 版本的間隔時數
+    預設：12 小時
+    最小值：6 小時
+  interval_prefix: 間隔：
+  interval_suffix: " 小時"
+  on_startup: 啟動時
+  on_startup_tooltip: |
+    Blender Launcher 啟動時檢查新的 Blender 版本
+    預設：開啟
+  show_daily_archive_builds: 顯示已封存的每日建構版
+  show_daily_archive_builds_tooltip: |
+    顯示已封存的每日建構版
+    預設：關閉
+  show_experimental_archive_builds: 顯示已封存的實驗性版本
+  show_experimental_archive_builds_tooltip: |
+    顯示已封存的實驗性版本
+    預設：關閉
+  show_patch_archive_builds: 顯示已封存的修補版本
+  show_patch_archive_builds_tooltip: |
+    顯示已封存的修補版本
+    預設：關閉
+  minimum_stable_build_to_scrape: 要抓取的最低穩定版版本
+  downloading_and_saving_builds: 下載與儲存版本
+  show_update_button: 顯示更新按鈕
+  update_behavior_tooltip: |
+    定義更新行為
+    預設：Patch
+  use_advanced_update_button: 使用進階更新按鈕
+  use_advanced_update_button_tooltip: |
+    啟用進階更新設定，以自訂各 Blender 分支的更新行為
+    預設：關閉
+  show_update_button_tooltip_normal: |
+    顯示更新按鈕，以快速更新 Blender 版本
+    預設：開啟
+  show_update_button_tooltip_disabled: |
+    顯示更新按鈕，以快速更新 Blender 版本
+    由於已啟用進階更新按鈕，此選項已停用
+    若要使用此選項，請停用「使用進階更新按鈕」
+    預設：開啟
+  show_stable_update_button: 顯示穩定版更新按鈕
+  show_stable_update_button_tooltip: |
+    顯示更新按鈕，以快速更新穩定版
+    預設：開啟
+  update_stable_behavior_tooltip: |
+    定義穩定版的更新行為
+    預設：Patch
+  show_daily_update_button: 顯示每日建構版更新按鈕
+  show_daily_update_button_tooltip: |
+    顯示更新按鈕，以快速更新每日建構版
+    預設：開啟
+  update_daily_behavior_tooltip: |
+    定義每日建構版的更新行為
+    預設：Patch
+  show_experimental_update_button: 顯示實驗性版本更新按鈕
+  show_experimental_update_button_tooltip: |
+    顯示更新按鈕，以快速更新實驗性版本
+    預設：開啟
+  update_experimental_behavior_tooltip: |
+    定義實驗性版本的更新行為
+    預設：Patch
+  show_bfa_update_button: 顯示 BFA 更新按鈕
+  show_bfa_update_button_tooltip: |
+    顯示更新按鈕，以快速更新 BFA 版本
+    預設：開啟
+  update_bfa_behavior_tooltip: |
+    定義 BFA 版本的更新行為
+    預設：Patch
+  show_upbge_stable_update_button: 顯示 UPBGE 穩定版更新按鈕
+  show_upbge_stable_update_button_tooltip: |
+    顯示更新按鈕，以快速更新 UPBGE 穩定版
+    預設：開啟
+  update_upbge_stable_behavior_tooltip: |
+    定義 UPBGE 穩定版的更新行為
+    預設：Minor
+  show_upbge_weekly_update_button: 顯示 UPBGE 每週建構版更新按鈕
+  show_upbge_weekly_update_button_tooltip: |
+    顯示更新按鈕，以快速更新 UPBGE 每週建構版
+    預設：開啟
+  update_upbge_weekly_behavior_tooltip: |
+    定義 UPBGE 每週建構版的更新行為
+    預設：Minor
+  mark_as_favorite: 標記為收藏
+  mark_as_favorite_tooltip: |
+    將分頁標記為收藏，以便快速存取
+    預設：關閉
+  select_favorite_tab_tooltip: |
+    選取要標記為收藏的分頁
+    預設：穩定版
+  install_template: 安裝範本
+  install_template_tooltip: |
+    為新加入「已下載版本」分頁的版本安裝範本
+    預設：關閉
+
+  pr_custom_names:
+    title: 自訂 PR 名稱
+    fetch_during_scrape: 抓取時擷取 PR 名稱
+    fetch_during_scrape_tooltip: |
+      從 projects.blender.org/blender/blender/pulls/ 擷取 PR 名稱。
+      預設：關閉
+    prepend_pr_number: 在自訂名稱前加上 PR 編號
+    prepend_pr_number_tooltip: |
+      擷取 PR 版本時，會在名稱前加上編號。
+      「Label」->「xxxxx: Label」
+      預設：開啟
+
+
+  launching_builds: 啟動 Blender
+  on_blender_launch_action: Blender 啟動時
+  on_blender_launch_action_tooltip: |
+    啟動 Blender 實例時，對 Blender Launcher 視窗執行的動作。
+    預設：不執行任何動作
+  on_blender_launch_actions:
+    "0": 不執行任何動作
+    "1": 最小化
+    "2": 關閉
+  quick_launch_global_shortcut: 快速啟動全域快捷鍵
+  quick_launch_global_shortcut_tooltip: |
+    啟用全域快捷鍵，以快速啟動 Blender
+    預設：開啟
+  quick_launch_key_seq_tooltip: |
+    快速啟動 Blender 的全域快捷鍵
+    預設：ctrl + f11
+  hide_console_on_startup: 啟動時隱藏主控臺
+  hide_console_on_startup_tooltip: |
+    啟動 Blender 時隱藏主控臺視窗
+    預設：開啟
+  blender_startup_arguments_tooltip: |
+    啟動 Blender 時傳遞的引數（置於 Blender 執行檔之後，即 [… <引數>]）
+    預設：無
+    範例：--background
+  bash_arguments_tooltip: |
+    啟動 Blender 時傳遞給 bash 的指令（置於 Blender 執行檔之前，即 [<引數> …]）
+    預設：無
+    範例：env __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia nohup
+  bash_arguments: Bash 引數：
+  use_nohup: 使用 nohup 記錄 Bash 輸出
+  use_nohup_tooltip: |
+    在 Bash 引數前加上「nohup」命令
+    預設：關閉
+    範例：若 Bash 引數為「konsole --hold --separate -e」並啟用此選項，命令會以「nohup konsole --hold --separate -e」執行。請注意，nohup 會將所有輸出儲存到 nohup.out，通常位於 ${HOME} 目錄 (~/nohup.out)。每次執行 nohup 時不會取代此檔案，而是將 bash 的輸出附加在後，因此請留意檔案大小。
+  startup_arguments: 啟動引數：
+
+title: 設定

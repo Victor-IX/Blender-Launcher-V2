@@ -1,0 +1,15 @@
+title: 新增自訂版本
+
+text: 為此路徑新增版本：%{path}
+
+exe: 執行檔名稱：
+
+autodetect: 自動偵測資訊
+
+svn: 子版本：
+hash: 版本雜湊值：
+ctime: 提交時間：
+branch: 分支名稱：
+custom: 自訂名稱：
+fav: 收藏：
+exe_placeholder: blender、bforartists 等

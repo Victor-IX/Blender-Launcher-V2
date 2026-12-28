@@ -1,0 +1,95 @@
+title: Blender Launcher 初次設定
+
+welcome:
+  title: 歡迎使用 Blender Launcher %{v}
+  text: |
+    初次設定會逐步介紹最常用的設定。
+    這個步驟只需要進行一次。
+    所有設定日後都可以更改。
+
+library:
+  title: Blender Launcher 資源庫位置
+  subtitle: 請確認此資料夾有足夠的儲存空間，可下載並存放所有需要的版本。
+
+  move_exe: 將執行檔移至資源庫
+  move_exe_tooltip: 將程式的執行檔移至指定位置。完成初次設定後，之後都要從這個位置執行。
+
+  perm_warning:
+    Windows: 警告：請勿使用 C:/Program Files/... 或其他可能沒有權限的位置作為資源庫位置
+    Linux: 警告：請勿使用 /bin 或其他可能沒有權限的位置作為資源庫位置
+
+  location: 資源庫位置：
+
+  path_warning: 程式的執行檔位於 %{home} 之外，可能沒有將執行檔移至資源庫所需的權限！
+
+repo_select:
+  title: Blender 儲存庫可見性
+  subtitle: 啟用 / 停用特定 Blender 版本的顯示與抓取。
+
+shortcuts:
+  title: 捷徑與檔案關聯
+  subtitle: 建立 Blender Launcher 捷徑並註冊檔案關聯，以直接使用 Blender Launcher 開啟 .blend 檔案
+
+  start_menu: 加入開始功能表
+  desktop: 加入桌面
+
+file_association:
+  name: 註冊檔案關聯
+  Linux: |
+    為了在 Linux 上使用 Blender Launcher 開啟 Blend 檔案，將在指定位置產生 .desktop 檔案。\
+    其中的 MIME 類型資料會告訴桌面環境 (DE) 此程式可處理哪些檔案，程式也會因此出現在應用程式選單中。
+
+    桌面環境通常會在預設位置搜尋應用程式項目。
+  Windows: |
+    為了在 Windows 上使用 Blender Launcher 開啟 Blend 檔案，將更新登錄檔，使啟動器與 .blend 副檔名建立關聯。\
+    若要在安裝後還原，請到設定的「通用」分頁，在對應的面板中按下按鈕取消註冊啟動器。
+
+    將滑鼠停留在這段文字上，可檢視將更改的登錄機碼與原因。
+  macOS: |
+    此設定程序無法在 macOS 上註冊檔案關聯。
+  win_reg_key: |
+    將更改下列機碼：
+    建立 Software\Classes\blenderlauncherv2.blend\shell\open\command -- 將啟動器公開為軟體類別
+    更新 Software\Classes\.blend\OpenWithProgids -- 將啟動器加入 .blend 的「開啟檔案」列表
+    建立 Software\Classes\blenderlauncherv2.blend\DefaultIcon -- 設定 Blender Launcher 為預設應用程式時的圖示
+    取消註冊啟動器時，會刪除 / 還原這些機碼
+
+appearance:
+  title: Blender Launcher 外觀
+  subtitle: 設定 Blender Launcher 的外觀
+
+
+  titlebar: 使用系統標題列
+  titlebar_label: 停用自訂標題列，改用作業系統的預設標題列。
+  titlebar_label_linux: |
+    停用自訂標題列，改用作業系統的預設標題列。
+
+    在 Linux Wayland 環境中建議使用此選項，
+    以便透過標題列移動視窗與調整視窗大小。
+    本程式主要的移動與調整大小方式在 X11 上效果最好。
+
+  dpi_scaling: |
+    更改程式的 DPI 係數。
+    使用者介面會依螢幕的像素密度自動縮放，再乘以此數值。
+    在 macOS 等螢幕上文字太小、不易閱讀時很有幫助
+
+background:
+  title: 在背景執行 Blender Launcher
+  subtitle: Blender Launcher 可透過系統匣圖示在背景持續執行。這有助於提升讀取效率並支援其他功能，但並非必要。
+  show_tray_icon: 在背景執行 Blender Launcher（最小化至系統匣）
+
+committing:
+  title: 正在套用設定更改...
+  subtitle: 應該不到一秒就會完成。
+
+  finished_page: 已完成頁面「%{page}」
+
+error:
+  title: 設定時發生錯誤！
+  continue: 仍要繼續嗎？
+
+
+  occurred: |
+    %{finished_pages}
+    在「%{page}」頁面發生錯誤！
+    %{exc}

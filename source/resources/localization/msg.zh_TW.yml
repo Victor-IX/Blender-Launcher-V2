@@ -1,0 +1,170 @@
+success: 成功
+info: 資訊
+setup: 設定
+warning: 警告
+error: 錯誤
+
+err:
+  no_hash: 無法複製版本雜湊值：此版本沒有可用的雜湊值。
+
+  rename_branch: 無法重新命名分支：分支名稱不可空白。
+  no_base_config: 無法判斷設定資料夾的路徑。
+  no_config_version: 找不到此版本的設定資料夾。
+  folder_invalid: |
+    選取的資料夾無效，
+    或沒有寫入權限！
+  library_no_write: 選取的資料夾沒有寫入權限！
+  argparse: |
+    剖析引數時發生錯誤：
+    %{args}
+    %{err}
+
+  generic: |
+    發生錯誤：%{err}
+    詳細資訊請參閱記錄檔。
+
+  cant_write: 要求的位置沒有寫入權限！
+  download:
+    permission: 下載失敗：沒有「%{path}」的寫入權限。請在設定中更改資源庫資料夾。
+  damaged: 版本「%{build}」已損壞！
+  association: 部分 .blend 檔案關聯無法更新，可能仍指向已移除的版本。
+  port:
+    no_build_dir: 找不到新版本的目錄。
+    no_settings: 找不到可轉移的免安裝設定。
+
+  stable:
+    no_releases: 無法從 Blender Foundation 伺服器抓取任何發行版本。詳細資訊請檢查記錄檔。
+    cloudflare_blocked: blender.org 暫時封鎖了自動化要求（Cloudflare 驗證）。<br>這不是啟動器造成的問題，請過幾分鐘再檢查一次。
+  scrape_failed: 無法擷取這些版本。<br>詳細資訊請檢查記錄檔。
+
+  no_resources: |
+    資源載入失敗！啟動器仍可運作，
+    但介面樣式會顯示異常。
+
+  connection_failed: 錯誤：%{time} 連線失敗
+
+updates:
+  download_before_update: |
+    若要更新 Blender Launcher，
+    請先完成所有進行中的下載！
+
+  new_version_available: 新版本 %{version} 已推出！
+
+  no_release_notes: 沒有發行備註。
+
+  update_to_version: 更新至 %{version} 版本
+
+  new_builds: 有新的 Blender 版本可用！
+
+popup:
+  dest: 選擇目的地
+  select: 選取資料夾
+  select_library: 選取資源庫資料夾
+  first_time_select_library: |
+    選擇 Blender 版本的
+    存放位置
+
+  blver_mismatch: |
+    偵測到嘗試啟動不同版本的
+    Blender Launcher！
+    請先結束目前執行中的版本，
+    再繼續此動作！
+    目前執行中：%{running}
+    嘗試啟動：%{given}
+
+  tasks_in_progress: |
+    仍有工作正在進行！
+    %{tasks}
+    確定要結束嗎？
+
+  apply_the_following: |
+    重新啟動 Blender Launcher
+    以套用下列設定：
+    %{pending}
+
+  relative_path_found: |
+    選取的路徑是相對於執行檔的路徑。
+    要儲存為相對路徑嗎？
+    如果資料夾日後可能移動，這會很有用。
+
+  global_hotkeys_invalid: |
+    無法辨識全域快捷鍵組合！
+    請嘗試使用其他按鍵組合
+
+  quick_launch_tray: |
+    請透過右鍵選單將版本加入快速啟動，
+    即可從系統匣執行
+
+  tray_notify: |
+    Blender Launcher 已最小化至系統匣。
+    若要停用此行為，請在設定中停用「最小化至系統匣」。
+
+  ask_delete_or_trash: |
+    要刪除選取的版本，
+    還是移至資源回收筒？
+
+  ask_remove_from_drive:
+    one: |
+      確定要
+      刪除此版本嗎？
+    many: |
+      確定要
+      刪除 %{count} 個版本嗎？
+
+  ask_send_to_trash:
+    one: |
+      確定要將此版本
+      移至資源回收筒嗎？
+    many: |
+      確定要將 %{count} 個版本
+      移至資源回收筒嗎？
+
+  major_version_update: |
+    從 %{current} 更新至 %{update} 將使用一組新的 Blender 偏好設定
+
+    要從資源庫移除舊的 (%{current}) 版本嗎？
+
+  choose_update: |
+    此版本 (%{current}) 有多個可用的更新。
+    要更新至哪個版本？
+
+  update_already_in_progress: |
+    已有版本正在更新至
+    %{version} 版本。
+
+  update_portable_settings: |
+    此版本使用免安裝設定。
+
+    要如何處理免安裝設定資料夾？
+
+  portable_failure: |
+    免安裝設定轉移失敗：
+    %{error}
+
+    要繼續更新還是取消？
+
+  mv_confirm: |
+    確定要將
+    %{start}
+    移至
+    %{end} 嗎？
+
+  mv_overwrite_confirm: |
+    使用者設定已存在！
+    確定要將
+    %{start}
+    移至
+    %{end} 嗎？
+
+  purge:
+    success: 已成功清除暫存資料夾！
+    error: 無法清除暫存資料夾。部分檔案可能正在使用中。
+
+  winget:
+    register:
+      success: 已成功向 WinGet 註冊！<br>現在可以透過「winget update VictorIX.BlenderLauncher」更新
+      error: 無法向 WinGet 註冊。詳細資訊請檢查記錄檔。
+    unregister:
+      success: 已成功從 WinGet 取消註冊。
+      error: 無法從 WinGet 取消註冊。詳細資訊請檢查記錄檔。
+updating_launcher: 正在更新 Blender Launcher
