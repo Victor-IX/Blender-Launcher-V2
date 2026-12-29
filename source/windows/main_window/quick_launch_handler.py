@@ -37,11 +37,12 @@ class QuickLaunchHandler(QObject):
 
     @Slot(QWidget)
     def add_quick_launch_build(self, w: LibraryWidget):
-        path = w.link.as_posix()
+        target = w.parent_widget or w
+        path = target.link.as_posix()
         if self.is_quick_launch_path(path):
             return
 
-        self.quick_launch_builds.append(w)
+        self.quick_launch_builds.append(target)
         add_quick_launch_path(path)
         self.builds_changed.emit()
 
@@ -58,6 +59,11 @@ class QuickLaunchHandler(QObject):
 
         remove_quick_launch_path(path)
         self.builds_changed.emit()
+
+    def forget_quick_launch_build(self, w: LibraryWidget):
+        if w in self.quick_launch_builds:
+            self.quick_launch_builds.remove(w)
+            self.builds_changed.emit()
 
     def reset(self):
         self.quick_launch_builds.clear()
