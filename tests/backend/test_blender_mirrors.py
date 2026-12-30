@@ -85,10 +85,59 @@ def test_scrape_reports_unavailable_server(monkeypatch, tmp_path, response):
     scraper.manager.request.assert_called_once()
 
 
-def run_download(monkeypatch, tmp_path, pages):
+def official_scraper(monkeypatch, tmp_path, pages):
+    scraper = make_scraper(monkeypatch, tmp_path, {})
+    scraper.manager.request = lambda _, url, **__: HTTPResponse(pages[url.removeprefix(RELEASE_URL)], status=200)
+    return scraper
+
+
+def test_new_builds_are_sent_once(monkeypatch, tmp_path):
+    scraper = official_scraper(monkeypatch, tmp_path, {"": INDEX, "Blender4.5/": FOLDER})
+    assert [b.link for b in scraper.scrape()] == [RELEASE_URL + PATH]
+    assert [b.link for b in scraper.scrape()] == [RELEASE_URL + PATH]
+
+
+def test_undated_build_uses_folder_date(monkeypatch, tmp_path):
+    pages = {"": INDEX, "Blender4.5/": f'<a href="{NAME}">{NAME}</a>'.encode()}
+    (build,) = official_scraper(monkeypatch, tmp_path, pages).scrape()
+    assert build.commit_time == datetime(2026, 4, 21, 7, 40, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("date", [b"", b"??? ???"], ids=["missing", "unreadable"])
+def test_undated_folder_is_scraped_without_caching(monkeypatch, tmp_path, date):
+    index = b'<a href="Blender4.5/">Blender4.5/</a>  ' + date
+    scraper = official_scraper(monkeypatch, tmp_path, {"": index, "Blender4.5/": FOLDER})
+    assert [b.link for b in scraper.scrape()] == [RELEASE_URL + PATH]
+    assert not scraper.cache.folders
+
+
+def test_parse_error_keeps_cached_folder(monkeypatch, tmp_path):
+    date = datetime(2026, 1, 1, tzinfo=UTC)
+    scraper = make_scraper(monkeypatch, tmp_path, {CLARKSON: INDEX, CLARKSON + "Blender4.5/": FOLDER}, date)
+    monkeypatch.setattr(scraper, "new_blender_build", Mock(side_effect=ValueError))
+    with pytest.raises(ValueError):
+        list(scraper.scrape())
+    folder = scraper.cache[Version(4, 5, 0)]
+    assert [b.link for b in folder.assets] == ["cached"]
+    assert folder.modified_date == date
+    assert len([url for url, _ in scraper.manager.calls if url.endswith("Blender4.5/")]) == 1
+
+
+def test_mirror_keeps_folders_sharing_a_version(monkeypatch, tmp_path):
+    pages = {CLARKSON: b""}
+    for letter, year in (("a", 2009), ("b", 2010)):
+        name = f"blender-2.49{letter}-linux-x86_64.tar.bz2"
+        pages[CLARKSON] += f'<a href="Blender2.49{letter}/">x</a>  01-Jan-{year} 00:00\n'.encode()
+        pages[f"{CLARKSON}Blender2.49{letter}/"] = f'<a href="{name}">x</a>  01-Jan-{year} 00:00\n'.encode()
+    scraper = make_scraper(monkeypatch, tmp_path, pages)
+    for _ in range(2):
+        assert [b.link.rpartition("/")[2][:13] for b in scraper.scrape()] == ["blender-2.49a", "blender-2.49b"]
+
+
+def run_download(monkeypatch, tmp_path, pages, link=RELEASE_URL + PATH):
     monkeypatch.setattr(downloader, "get_library_folder", lambda: tmp_path)
     manager = FakeManager(pages)
-    task = downloader.DownloadTask(manager, RELEASE_URL + PATH)
+    task = downloader.DownloadTask(manager, link)
     finished, failed = [], []
     task.finished.connect(finished.append)
     task.failed.connect(lambda: failed.append(True))
