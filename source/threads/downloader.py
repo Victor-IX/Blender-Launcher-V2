@@ -10,6 +10,7 @@ from modules.blender_mirrors import (
     checksum_names,
     find_checksum,
     is_cloudflare_challenge,
+    official_url,
 )
 from modules.connection_manager import REQUEST_MANAGER
 from modules.enums import MessageType
@@ -45,6 +46,11 @@ class DownloadTask(Task):
     finished = Signal(Path)
     permission_error = Signal(str)
     failed = Signal()
+
+    def __post_init__(self):
+        super().__post_init__()
+        # Mirror files are only trusted once verified by the fallback below
+        self.link = official_url(self.link)
 
     def _validate_response(self, response, context: str = "") -> bool:
         """Validate HTTP response status and content type. Returns True if valid."""

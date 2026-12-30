@@ -5,13 +5,14 @@ from io import BytesIO
 from unittest.mock import Mock
 
 import pytest
-from modules.blender_mirrors import MIRROR_URLS, RELEASE_URL, checksum_names, find_checksum
-from modules.build_info import BuildInfo
-from modules.scraper_cache import ScraperCache
 from semver import Version
-from threads import downloader
-from threads.scraping import stable
 from urllib3 import HTTPResponse
+
+from source.modules.blender_mirrors import MIRROR_URLS, RELEASE_URL, checksum_names, find_checksum
+from source.modules.build_info import BuildInfo
+from source.modules.scraper_cache import ScraperCache
+from source.threads import downloader
+from source.threads.scraping import stable
 
 NAME = "blender-4.5.9-linux-x64.tar.xz"
 PATH = f"Blender4.5/{NAME}"
@@ -42,7 +43,7 @@ def make_scraper(monkeypatch, tmp_path, pages, cached_date=None):
     monkeypatch.setattr(stable, "get_platform", lambda: "Linux")
     monkeypatch.setattr(stable, "get_minimum_blender_stable_version", lambda: "None")
     monkeypatch.setattr(stable, "regex_filter", lambda _: re.compile("linux.*tar"))
-    scraper = stable.ScraperStable(FakeManager(pages), Mock())
+    scraper = stable.ScraperStable(FakeManager(pages), Mock()) # type: ignore
     if cached_date:
         cache = ScraperCache()
         folder = cache.new_build(Version(4, 5, 0), cached_date)
@@ -137,7 +138,7 @@ def test_mirror_keeps_folders_sharing_a_version(monkeypatch, tmp_path):
 def run_download(monkeypatch, tmp_path, pages, link=RELEASE_URL + PATH):
     monkeypatch.setattr(downloader, "get_library_folder", lambda: tmp_path)
     manager = FakeManager(pages)
-    task = downloader.DownloadTask(manager, link)
+    task = downloader.DownloadTask(manager, link) # type: ignore
     finished, failed = [], []
     task.finished.connect(finished.append)
     task.failed.connect(lambda: failed.append(True))
@@ -160,6 +161,14 @@ def test_download_skips_tampered_mirror(monkeypatch, tmp_path):
 @pytest.mark.parametrize("sums", [{}, checksums(MIRROR_URLS[0])], ids=["no checksum", "only its own checksum"])
 def test_download_refuses_unverified_build(monkeypatch, tmp_path, sums):
     finished, failed, dist = run_download(monkeypatch, tmp_path, {MIRROR_URLS[0] + PATH: DATA, **sums})
+    assert not finished
+    assert failed == [True]
+    assert not dist.exists()
+
+
+def test_mirror_link_is_verified(monkeypatch, tmp_path):
+    pages = {CLARKSON + PATH: b"evil", **checksums(*MIRROR_URLS)}
+    finished, failed, dist = run_download(monkeypatch, tmp_path, pages, link=CLARKSON + PATH)
     assert not finished
     assert failed == [True]
     assert not dist.exists()

@@ -6,7 +6,8 @@ import sys
 if sys.platform == "win32":
     source_dir = os.path.join(os.getenv("LOCALAPPDATA"), "Blender Launcher")
 elif sys.platform == "linux":
-    source_dir = os.path.expanduser("~/.config/Blender Launcher")
+    cache_home = os.environ.get("XDG_CACHE_HOME", "").strip() or os.path.expanduser("~/.cache")
+    source_dir = os.path.join(cache_home, "Blender Launcher")
 else:
     raise OSError("Unsupported operating system")
 
