@@ -198,6 +198,7 @@ class DownloadWidget(BaseBuildWidget):
         self.dl_task.progress.connect(self.progressBar.set_progress)
         self.dl_task.finished.connect(self.init_extractor)
         self.dl_task.permission_error.connect(self.on_permission_error)
+        self.dl_task.failed.connect(self.on_download_failed)
         self.task.emit(self.dl_task)
 
     def set_state(self, state: DownloadState) -> None:
@@ -295,12 +296,15 @@ class DownloadWidget(BaseBuildWidget):
             self.updating_widget.update_finished()
             self.updating_widget = None
 
-    def on_permission_error(self, temp_folder: str) -> None:
+    def on_download_failed(self) -> None:
         self.set_state(DownloadState.IDLE)
         self._show_idle_button()
         if self.updating_widget is not None:
             self.updating_widget.update_finished()
             self.updating_widget = None
+
+    def on_permission_error(self, temp_folder: str) -> None:
+        self.on_download_failed()
         dlg = Popup.error(
             message=t("msg.err.download.permission", path=temp_folder),
             buttons=[Popup.Button.OPEN_SETTINGS, Popup.Button.CANCEL],

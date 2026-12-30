@@ -5,7 +5,6 @@ import json
 import logging
 import re
 import sys
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin
@@ -14,6 +13,7 @@ import dateparser
 from bs4 import BeautifulSoup
 from bs4.filter import SoupStrainer
 from i18n import t
+from modules.blender_mirrors import MIRROR_URLS, RELEASE_URL, is_cloudflare_challenge, official_url
 from modules.build_info import BuildInfo, parse_blender_ver
 from modules.platform_utils import get_architecture, get_platform, stable_cache_path
 from modules.scraper_cache import ScraperCache
@@ -32,14 +32,6 @@ logger = logging.getLogger()
 
 HASH_RE = re.compile(r"\w{12}")
 BLENDER_X_X = re.compile(r"Blender(\d+\.\d+)")
-
-_CLOUDFLARE_CHALLENGE_MARKERS = (b"Just a moment", b"cf_chl_opt", b"challenge-platform")
-_CLOUDFLARE_CHALLENGE_RETRIES = 3
-_CLOUDFLARE_CHALLENGE_RETRY_DELAY = 2.0
-
-
-def _is_cloudflare_challenge(content: bytes) -> bool:
-    return any(marker in content for marker in _CLOUDFLARE_CHALLENGE_MARKERS)
 
 
 class ScraperStable(BuildScraper):
@@ -72,20 +64,14 @@ class ScraperStable(BuildScraper):
         self._prepare_force_build_cache(platform)
 
         link_filter = regex_filter(platform)
-        url = "https://download.blender.org/release/"
-
-        content, was_challenged = self._fetch_release_index(url)
-        if content is None:
-            return
-
-        soup = BeautifulSoup(content, "lxml")
-
-        releases = soup.find_all(href=BLENDER_X_X)
-        if not any(releases):
-            self._report_no_releases(content, was_challenged)
-            return
-
         minimum_smver_version = self._get_minimum_smver_version()
+
+        url, content, was_challenged = self._fetch_release_index()
+        releases = BeautifulSoup(content, "lxml").find_all(href=BLENDER_X_X) if content else []
+        if not releases:
+            self._report_no_releases(content, was_challenged)
+            yield from self._cached_builds(minimum_smver_version)
+            return
 
         cache_modified = False
         for release in releases:
@@ -105,30 +91,38 @@ class ScraperStable(BuildScraper):
             self.cache = ScraperCache.from_file_or_default(self.cache_path)
             logging.debug(f"Scraping stable releases for {platform}")
 
-    def _fetch_release_index(self, url):
-        content = b""
-        was_challenged = False
-        for attempt in range(1, _CLOUDFLARE_CHALLENGE_RETRIES + 1):
-            r = self.manager.request("GET", url)
-            if r is None:
-                return None, was_challenged
+    def _fetch_release_index(self) -> tuple[str, bytes | None, bool]:
+        content, was_challenged = self._fetch_listing(RELEASE_URL)
+        if not was_challenged:
+            return RELEASE_URL, content, False
 
-            content = r.data
-            r.release_conn()
-            r.close()
+        mirror = MIRROR_URLS[0]
+        logger.warning(f"download.blender.org returned a Cloudflare challenge page; using {mirror}")
+        content, _ = self._fetch_listing(mirror)
+        return mirror, content, True
 
-            if not _is_cloudflare_challenge(content):
-                break
+    def _cached_builds(self, minimum_version: Version) -> Generator[BuildInfo, None, None]:
+        if self.force_build_cache:
+            return
+        for version, folder in self.cache.folders.items():
+            if version >= minimum_version:
+                yield from folder.assets
 
-            was_challenged = True
-            logger.warning(
-                f"download.blender.org returned a Cloudflare challenge page "
-                f"(attempt {attempt}/{_CLOUDFLARE_CHALLENGE_RETRIES}) for {self.platform}"
-            )
-            if attempt < _CLOUDFLARE_CHALLENGE_RETRIES:
-                time.sleep(_CLOUDFLARE_CHALLENGE_RETRY_DELAY)
+    def _fetch_listing(self, url) -> tuple[bytes | None, bool]:
+        r = self.manager.request("GET", url, timeout=10)
+        if r is None:
+            return None, False
 
-        return content, was_challenged
+        content = r.data
+        r.release_conn()
+        r.close()
+
+        if is_cloudflare_challenge(r.headers, content):
+            return None, True
+        if r.status >= 400:
+            logger.warning(f"HTTP {r.status} for {url}")
+            return None, False
+        return content, False
 
     def _report_no_releases(self, content, was_challenged):
         logger.info(f"Failed to gather stable releases for {self.platform}")
@@ -180,9 +174,20 @@ class ScraperStable(BuildScraper):
                     folder = self.cache[ver]
 
                 cache_modified = False
-                if folder.modified_date != modified_date:
+                # out-of-date mirrors shouldn't replace newer cached builds
+                outdated = url != RELEASE_URL and modified_date.replace(tzinfo=None) < folder.modified_date.replace(
+                    tzinfo=None
+                )
+                if folder.modified_date != modified_date and not outdated:
+                    folder_url = urljoin(url, href)
+                    folder_content, _ = self._fetch_listing(folder_url)
+                    if folder_content is None:
+                        if not self.force_build_cache:
+                            yield from folder.assets
+                        return False
+
                     folder.assets.clear()
-                    for build in self.scrap_download_links(urljoin(url, href), link_filter):
+                    for build in self.scrap_download_links(folder_url, link_filter, folder_content):
                         folder.assets.append(build)
                         yield build
 
@@ -200,7 +205,10 @@ class ScraperStable(BuildScraper):
                     yield from builds
                 return cache_modified
 
-        yield from self.scrap_download_links(urljoin(url, href), link_filter)
+        folder_url = urljoin(url, href)
+        folder_content, _ = self._fetch_listing(folder_url)
+        if folder_content is not None:
+            yield from self.scrap_download_links(folder_url, link_filter, folder_content)
         return False
 
     def _save_cache(self):
@@ -247,14 +255,7 @@ class ScraperStable(BuildScraper):
         except OSError:
             logger.exception(f"Failed to write cache to {cache_path}")
 
-    def scrap_download_links(self, url, link_filter: re.Pattern, _limit=None):
-        r = self.manager.request("GET", url)
-
-        if r is None:
-            return
-
-        content = r.data
-
+    def scrap_download_links(self, url, link_filter: re.Pattern, content: bytes, _limit=None):
         soup_stainer = SoupStrainer("a", href=True)
         soup = BeautifulSoup(content, "lxml", parse_only=soup_stainer)
 
@@ -264,11 +265,8 @@ class ScraperStable(BuildScraper):
             if build_info is not None:
                 yield build_info
 
-        r.release_conn()
-        r.close()
-
     def new_blender_build(self, tag, url, content):
-        link = urljoin(url, tag["href"]).rstrip("/")
+        link = official_url(urljoin(url, tag["href"])).rstrip("/")
 
         # Get commit time from content instead of creating a new request for each build
         pattern = re.compile(r'href="[^"]*' + re.escape(tag["href"]) + r'"')
