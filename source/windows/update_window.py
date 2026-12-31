@@ -5,12 +5,26 @@ import json
 import logging
 import os
 import shutil
+import sys
+from pathlib import Path
 from typing import TypedDict
 
 import distro
 from i18n import t
 from modules.connection_manager import ConnectionManager
-from modules.platform_utils import _check_call, _popen, get_cwd, get_platform, get_running_app_bundle
+from modules.file_utils import retry_on_permission_error
+from modules.platform_utils import (
+    UPDATER_DIR_NAME,
+    _check_call,
+    _popen,
+    get_cwd,
+    get_installer_name,
+    get_launcher_name,
+    get_platform,
+    get_running_app_bundle,
+    is_onedir,
+)
+from modules.self_update import STAGING_DIR_NAME, delete_after_exit, replace_launcher_files
 from modules.tasks import TaskQueue
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
@@ -20,16 +34,23 @@ from threads.scraping.launcher_updates import get_release_tag
 from widgets.base_progress_bar_widget import BaseProgressBarWidget
 from windows.base_window import BaseWindow
 
-release_link = "https://github.com/Victor-IX/Blender-Launcher-V2/releases/download/{0}/Blender_Launcher_{0}_{1}.zip"
+release_link = "https://github.com/Victor-IX/Blender-Launcher-V2/releases/download/{0}/Blender_Launcher_{0}_{1}"
 api_link = "https://api.github.com/repos/Victor-IX/Blender-Launcher-V2/releases/tags/{}"
 
 logger = logging.getLogger()
 
 
-def release_asset_url(tag: str, platform: str) -> str:
+def release_asset_suffix(platform: str, onedir: bool) -> str:
+    if not onedir:
+        return "x64.zip"
+    # Python's zipfile would drop the symlinks and permissions of the Linux build
+    return "x64_installer.tar.xz" if platform == "Linux" else "x64_installer.zip"
+
+
+def release_asset_url(tag: str, platform: str, onedir: bool = False) -> str:
     # macOS releases are published as "macos_arm64", everything else as "<Platform>_x64"
-    suffix = "macos_arm64" if platform == "macOS" else f"{platform}_x64"
-    return release_link.format(tag, suffix)
+    name = "macos_arm64.zip" if platform == "macOS" else f"{platform}_{release_asset_suffix(platform, onedir)}"
+    return release_link.format(tag, name)
 
 
 # this only shows relevant sections of the response
@@ -83,6 +104,7 @@ class BlenderLauncherUpdater(BaseWindow):
             updater_bundle = get_running_app_bundle()
             if updater_bundle is not None:
                 self.install_dir = updater_bundle.parent
+        self.staging_dir = self.install_dir / STAGING_DIR_NAME
 
         self.queue = TaskQueue(parent=self, worker_count=1)
         self.queue.start()
@@ -110,15 +132,16 @@ class BlenderLauncherUpdater(BaseWindow):
         assert response is not None
 
         assets = response["assets"]
+        suffix = "_" + release_asset_suffix("Linux", is_onedir())
         asset_table = {}  # {"<Distro>": asset}
         for asset in assets:
-            if self.release_tag in asset["name"]:  # can never be so sure
+            if self.release_tag in asset["name"] and asset["name"].endswith(suffix):
                 release_idx = asset["name"].find(self.release_tag) + len(self.release_tag) + 1
-                asset_table[asset["name"][release_idx:-8]] = asset
+                asset_table[asset["name"][release_idx : -len(suffix)]] = asset
 
         release = asset_table.get("Ubuntu", asset_table.get("Linux"))
         if release is None:
-            return release_asset_url(self.release_tag, self.platform)
+            return release_asset_url(self.release_tag, self.platform, is_onedir())
 
         for key in (
             distro.id().title(),
@@ -135,7 +158,10 @@ class BlenderLauncherUpdater(BaseWindow):
     def download(self):
         # TODO
         # This function should not use proxy for downloading new builds!
-        link = self.get_link() if self.platform == "Linux" else release_asset_url(self.release_tag, self.platform)
+        if self.platform == "Linux":
+            link = self.get_link()
+        else:
+            link = release_asset_url(self.release_tag, self.platform, is_onedir())
 
         assert self.manager is not None
         self.ProgressBar.set_state(self.ProgressBar.State.DOWNLOADING)
@@ -149,10 +175,9 @@ class BlenderLauncherUpdater(BaseWindow):
         self.source_zip = source
 
         dest = self.install_dir
-        if self.platform == "macOS":
+        if self.platform == "macOS" or is_onedir():
             # Extract into a staging folder so the installed app is only replaced
             # once extraction succeeds (a failed update never deletes it).
-            self.staging_dir = self.install_dir / ".bl_update"
             if self.staging_dir.exists():
                 shutil.rmtree(self.staging_dir, ignore_errors=True)
             self.staging_dir.mkdir(parents=True, exist_ok=True)
@@ -171,6 +196,9 @@ class BlenderLauncherUpdater(BaseWindow):
             except Exception as e:
                 logger.warning(f"Failed to remove temporary file {self.source_zip}: {e}")
 
+        if is_onedir():
+            dist = self._install_onedir(dist)
+
         # Launch the freshly installed launcher and exit
         launcher = str(dist)
         if self.platform == "Windows":
@@ -188,7 +216,18 @@ class BlenderLauncherUpdater(BaseWindow):
             if updater_bundle is not None:
                 _popen(f'sleep 3 && rm -rf "{updater_bundle.as_posix()}"')
 
+        updater_dir = Path(sys.executable).parent
+        if updater_dir.name == UPDATER_DIR_NAME:
+            delete_after_exit(updater_dir)
+
         self.app.quit()
+
+    def _install_onedir(self, new_dir: Path) -> Path:
+        exe_name = get_launcher_name()[0]
+        retry_on_permission_error((new_dir / get_installer_name()).rename, new_dir / exe_name)
+        replace_launcher_files(new_dir, self.install_dir, self.staging_dir / "old")
+        shutil.rmtree(self.staging_dir, ignore_errors=True)
+        return self.install_dir / exe_name
 
     def _install_macos_app(self, new_app):
         # Swap the staged app in for the installed one only after a successful

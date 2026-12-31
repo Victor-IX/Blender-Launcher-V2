@@ -10,7 +10,7 @@ from pathlib import Path
 
 import keyring
 from keyring.errors import PasswordDeleteError
-from modules.platform_utils import get_cache_path, get_config_path, local_config
+from modules.platform_utils import get_cache_path, get_config_path, is_onedir, local_config
 from modules.settings import (
     KEYRING_PROXY_HOST,
     KEYRING_PROXY_PASSWORD,
@@ -19,7 +19,11 @@ from modules.settings import (
     KEYRING_SERVICE_NAME,
     KEYRING_TOKEN_USERNAME,
 )
-from modules.shortcut import get_default_program_shortcut_destination, unregister_windows_filetypes
+from modules.shortcut import (
+    get_default_program_shortcut_destination,
+    get_desktop_program_shortcut_destination,
+    unregister_windows_filetypes,
+)
 from modules.winget_integration import unregister_from_winget
 
 logger = logging.getLogger(__name__)
@@ -55,7 +59,7 @@ def perform_uninstall(quiet: bool = False) -> None:
     _remove_file_associations()
     _remove_winget_registry()
     _remove_keyring_entries()
-    _remove_start_menu_shortcut()
+    _remove_shortcuts()
     _remove_config_and_cache()
     _remove_winget_package_dir()
     _schedule_self_deletion()
@@ -121,15 +125,16 @@ def _remove_keyring_entries() -> None:
         logger.warning(f"Failed to remove keyring entries: {e}")
 
 
-def _remove_start_menu_shortcut() -> None:
-    """Remove the Start Menu shortcut if it exists."""
-    try:
-        shortcut_path = get_default_program_shortcut_destination()
-        if shortcut_path.exists():
-            shortcut_path.unlink()
-            logger.info(f"Removed shortcut: {shortcut_path}")
-    except Exception as e:
-        logger.warning(f"Failed to remove shortcut: {e}")
+def _remove_shortcuts() -> None:
+    """Remove the Start Menu and desktop shortcuts if they exist."""
+    for get_destination in (get_default_program_shortcut_destination, get_desktop_program_shortcut_destination):
+        try:
+            shortcut_path = get_destination()
+            if shortcut_path.exists():
+                shortcut_path.unlink()
+                logger.info(f"Removed shortcut: {shortcut_path}")
+        except Exception as e:
+            logger.warning(f"Failed to remove shortcut: {e}")
 
 
 def _remove_config_and_cache() -> None:
@@ -193,7 +198,8 @@ def _schedule_self_deletion() -> None:
         exe_path = Path(sys.executable).resolve()
         exe_dir = exe_path.parent
 
-        cmd = f'cmd.exe /c "ping -n 3 127.0.0.1 > nul && del /f /q "{exe_path}" && rmdir "{exe_dir}""'
+        remove_internal = f'rmdir /s /q "{exe_dir / "_internal"}" && ' if is_onedir() else ""
+        cmd = f'cmd.exe /c "ping -n 3 127.0.0.1 > nul && del /f /q "{exe_path}" && {remove_internal}rmdir "{exe_dir}""'
 
         subprocess.Popen(
             cmd,

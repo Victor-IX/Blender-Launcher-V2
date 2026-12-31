@@ -17,18 +17,18 @@ import utils.i18n_init  # noqa: F401
 from modules import argument_parsing as ap
 from modules.blend_association import ELEVATED_COMMAND, update_all_users
 from modules.cli_launching import cli_launch
-from modules.file_utils import retry_on_permission_error
 from modules.fonts import Fonts
 from modules.platform_utils import (
     _check_call,
     _popen,
     get_cache_path,
-    get_cwd,
     get_launcher_name,
     get_platform,
     get_running_app_bundle,
     is_frozen,
+    is_installer,
 )
+from modules.self_update import create_updater
 from modules.settings import get_auto_register_winget, get_log_level
 from modules.shortcut import register_windows_filetypes, unregister_windows_filetypes
 from modules.uninstall import perform_uninstall
@@ -252,11 +252,11 @@ def main():
     if args.command == "uninstall":
         perform_uninstall(args.quiet)
 
-    if not args.instanced:
+    if not args.instanced and not is_installer():
         check_for_instance()
 
     # Register with WinGet on startup
-    if get_platform() == "Windows" and get_auto_register_winget():
+    if get_platform() == "Windows" and get_auto_register_winget() and not is_installer():
         register_with_winget(sys.executable, str(version))
 
     from windows.main_window import BlenderLauncher
@@ -300,8 +300,6 @@ def start_update(app: QApplication, is_instanced: bool, tag: str | None):
         sys.exit(app.exec())
     else:
         # Copy the launcher to the updater position
-        bl_name, blu_name = get_launcher_name()
-
         if get_platform() == "macOS":
             # The launcher is a .app bundle: ditto copies the whole bundle, then
             # relaunch it as the instanced updater.
@@ -309,24 +307,21 @@ def start_update(app: QApplication, is_instanced: bool, tag: str | None):
             if app_bundle is None:
                 logger.error("Could not locate the running .app bundle; cannot self-update.")
                 sys.exit(1)
-            updater_bundle = app_bundle.parent / blu_name
+            updater_bundle = app_bundle.parent / get_launcher_name()[1]
             if updater_bundle.exists():
                 shutil.rmtree(updater_bundle, ignore_errors=True)
             _check_call(["ditto", app_bundle.as_posix(), updater_bundle.as_posix()])
             _popen(f'open -n "{updater_bundle.as_posix()}" --args --instanced update')
             sys.exit(0)
 
-        cwd = get_cwd()
-        source = cwd / bl_name
-        dist = cwd / blu_name
-        retry_on_permission_error(shutil.copy, source, dist)
+        dist = create_updater()
 
         # Run the updater with the instanced flag
         if get_platform() == "Windows":
-            _popen([blu_name, "--instanced", "update"], no_console=False)
+            _popen([dist.as_posix(), "--instanced", "update"], no_console=False)
         elif get_platform() == "Linux":
-            os.chmod(blu_name, 0o744)
-            _popen(f' "{blu_name}" --instanced update')
+            os.chmod(dist, 0o744)
+            _popen(f'"{dist.as_posix()}" --instanced update')
         sys.exit(0)
 
 

@@ -60,6 +60,10 @@ popup:
   dest: 保存先を選択
   select: フォルダを選択
   select_library: ライブラリフォルダを選択
+  close_before_install: |
+    Blender Launcherはすでに実行中です。
+    システムトレイのアイコンも含めて終了してから、再試行してください。
+
   first_time_select_library: |
     Blenderビルドの
     保存先を選択してください

@@ -9,6 +9,8 @@ from subprocess import DEVNULL, PIPE, STDOUT, Popen, call, check_call, check_out
 from tempfile import NamedTemporaryFile
 from typing import Literal
 
+UPDATER_DIR_NAME = ".bl_updater"
+
 
 @cache
 def get_platform() -> Literal["Windows", "Linux", "macOS"]:
@@ -41,6 +43,11 @@ def get_launcher_name() -> tuple[str, str]:
         return ("Blender Launcher.app", "Blender Launcher Updater.app")
 
     return ("Blender Launcher", "Blender Launcher Updater")
+
+
+@cache
+def get_installer_name() -> str:
+    return "Blender Launcher Installer.exe" if sys.platform == "win32" else "Blender Launcher Installer"
 
 
 @cache
@@ -83,7 +90,8 @@ def get_environment():
 
     if "PATH" in env:
         paths = env["PATH"].split(os.pathsep)
-        paths = [p for p in paths if "_MEI" not in p and "pyi" not in p.lower()]
+        bundle_dir = getattr(sys, "_MEIPASS", None)
+        paths = [p for p in paths if p != bundle_dir and "_MEI" not in p and "pyi" not in p.lower()]
         env["PATH"] = os.pathsep.join(paths)
     return env
 
@@ -172,6 +180,18 @@ def is_frozen():
     return bool(getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"))
 
 
+@cache
+def is_onedir() -> bool:
+    """True for the Windows and Linux builds that keep their dependencies next to the executable."""
+    return is_frozen() and Path(getattr(sys, "_MEIPASS", "")).name == "_internal"
+
+
+@cache
+def is_installer() -> bool:
+    """The onedir build ships under the installer name, and is installed under the launcher name."""
+    return is_onedir() and Path(sys.executable).name == get_installer_name()
+
+
 def find_app_bundle(executable_path: Path) -> Path | None:
     """
     Find the .app bundle containing the executable.
@@ -208,7 +228,9 @@ def get_running_app_bundle() -> Path | None:
 @cache
 def get_cwd():
     if is_frozen():
-        return Path(os.path.dirname(sys.executable))
+        exe_dir = Path(os.path.dirname(sys.executable))
+        # The updater runs from a subfolder but must use the portable config and paths of the install
+        return exe_dir.parent if exe_dir.name == UPDATER_DIR_NAME else exe_dir
 
     return Path.cwd()
 
@@ -233,6 +255,14 @@ def get_default_library_folder():
         return Path.home() / "Applications" / "Blender Launcher"
 
     return get_cwd()
+
+
+@cache
+def get_default_install_folder() -> Path:
+    """Per-user location, so that updates do not need administrator rights."""
+    if get_platform() == "Windows":
+        return Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Blender Launcher"
+    return Path.home() / ".local" / "opt" / "Blender Launcher"
 
 
 @cache

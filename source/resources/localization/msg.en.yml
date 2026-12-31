@@ -60,6 +60,10 @@ popup:
   dest: Choose destination
   select: Select Folder
   select_library: Select Library Folder
+  close_before_install: |
+    Blender Launcher is already running.
+    Quit it, including its system tray icon, then retry.
+
   first_time_select_library: |
     Choose where Blender
     builds will be stored

@@ -7,6 +7,11 @@ welcome:
     you only have to do this once and never again.
     All of these settings can be changed in the future.
 
+install:
+  title: Install location
+  subtitle: Blender Launcher will be installed in this folder.
+  location: "Install Blender Launcher in:"
+
 library:
   title: Blender Launcher library Location
   subtitle: Make sure that this folder has enough storage to download and store all the builds you want.

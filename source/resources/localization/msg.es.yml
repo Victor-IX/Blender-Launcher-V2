@@ -60,6 +60,10 @@ popup:
   dest: Elegir destino
   select: Seleccionar carpeta
   select_library: Seleccionar carpeta de la biblioteca
+  close_before_install: |
+    Blender Launcher ya se está ejecutando.
+    Ciérralo, incluido su icono en la bandeja del sistema, y vuelve a intentarlo.
+
   first_time_select_library: |
     Elige dónde se guardarán
     las versiones de Blender

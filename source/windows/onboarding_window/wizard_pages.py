@@ -9,7 +9,17 @@ from typing import TYPE_CHECKING
 
 from i18n import t
 from modules.file_utils import retry_on_permission_error
-from modules.platform_utils import find_app_bundle, get_default_library_folder, get_platform, is_frozen
+from modules.platform_utils import (
+    find_app_bundle,
+    get_cwd,
+    get_default_library_folder,
+    get_launcher_name,
+    get_platform,
+    is_frozen,
+    is_installer,
+    is_onedir,
+)
+from modules.self_update import get_suggested_install_folder, install_launcher
 from modules.settings import (
     get_actual_library_folder,
     get_actual_library_folder_no_fallback,
@@ -17,6 +27,7 @@ from modules.settings import (
     get_show_tray_icon,
     get_use_system_titlebar,
     set_dpi_scale_factor,
+    set_install_location,
     set_library_folder,
     set_scrape_bfa_builds,
     set_scrape_daily_builds,
@@ -28,12 +39,16 @@ from modules.settings import (
     set_show_stable_builds,
     set_show_tray_icon,
     set_use_system_titlebar,
+    update_startup_entry,
 )
 from modules.shortcut import (
+    association_is_registered,
     generate_program_shortcut,
     get_default_program_shortcut_destination,
     get_default_shortcut_folder,
+    get_desktop_program_shortcut_destination,
     register_windows_filetypes,
+    unregister_windows_filetypes,
 )
 from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QHBoxLayout, QLabel, QTextEdit, QVBoxLayout, QWizardPage
 from utils.dpi import DPI_OVERRIDDEN
@@ -79,6 +94,42 @@ class WelcomePage(BasicOnboardingPage):
     def evaluate(self): ...
 
 
+class InstallPage(BasicOnboardingPage):
+    def __init__(self, prop_settings: PropogatedSettings, parent: BlenderLauncher):
+        super().__init__(prop_settings, parent=parent)
+        self.setTitle(t("wizard.install.title"))
+        self.setSubTitle(t("wizard.install.subtitle"))
+        self.folder = FolderSelector(
+            parent,
+            default_folder=get_suggested_install_folder(),
+            check_relatives=False,
+            parent=self,
+        )
+        self.folder.folder_changed.connect(self._use_own_folder)
+        self.folder.validity_changed.connect(self.completeChanged)
+
+        self.layout_ = QVBoxLayout(self)
+        self.layout_.addWidget(QLabel(t("wizard.install.location"), self))
+        self.layout_.addWidget(self.folder)
+
+    def _use_own_folder(self, folder: Path):
+        has_launcher = folder.name == "Blender Launcher" or (folder / get_launcher_name()[0]).is_file()
+        if folder == get_cwd() or not has_launcher:
+            self.folder.line_edit.setText(str(folder / "Blender Launcher"))
+
+    def isComplete(self) -> bool:
+        return self.folder.is_valid
+
+    def evaluate(self):
+        destination = self.folder.path
+        assert destination is not None
+
+        self.prop_settings.exe_location = install_launcher(destination)
+        self.prop_settings.exe_changed = True
+        update_startup_entry(self.prop_settings.exe_location)
+        set_install_location(destination)
+
+
 class ChooseLibraryPage(BasicOnboardingPage):
     def __init__(self, prop_settings: PropogatedSettings, parent: BlenderLauncher):
         super().__init__(prop_settings, parent=parent)
@@ -89,6 +140,7 @@ class ChooseLibraryPage(BasicOnboardingPage):
             parent,
             default_folder=get_actual_library_folder_no_fallback() or get_default_library_folder(),
             default_choose_dir_folder=get_actual_library_folder(),
+            check_relatives=not is_installer(),
             parent=self,
         )
 
@@ -101,8 +153,9 @@ class ChooseLibraryPage(BasicOnboardingPage):
         self.move_exe = QCheckBox(t("wizard.library.move_exe"), parent=self)
         self.move_exe.setToolTip(t("wizard.library.move_exe_tooltip"))
 
-        self.move_exe.setChecked(home in executable_path.parents)
-        self.move_exe.setVisible(is_frozen())  # hide when exe is not frozen
+        can_move_exe = is_frozen() and not is_onedir()
+        self.move_exe.setChecked(can_move_exe and home in executable_path.parents)
+        self.move_exe.setVisible(can_move_exe)
 
         self.warning_label = QLabel(self)
         if get_platform() == "Windows":
@@ -116,7 +169,7 @@ class ChooseLibraryPage(BasicOnboardingPage):
         self.layout_.addWidget(self.warning_label)
         self.layout_.addWidget(QLabel(t("wizard.library.location"), self))
         self.layout_.addWidget(self.lf)
-        if home not in executable_path.parents:
+        if home not in executable_path.parents and not is_onedir():
             self.path_warning_label = QLabel(self)
             self.path_warning_label.setText(t("wizard.library.path_warning", home=str(home)))
             self.path_warning_label.setWordWrap(True)
@@ -230,12 +283,15 @@ class ShortcutsPage(BasicOnboardingPage):
             )
             self.select.setEnabled(False)
             self.use_file_associations.toggled.connect(self.select.setEnabled)
+            # The desktop file is also what makes an installed launcher visible in the application menu
+            self.use_file_associations.setChecked(is_onedir())
             self.layout_.addWidget(self.select)
         elif self.platform == "Windows":
             self.addtostart = QCheckBox(t("wizard.shortcuts.start_menu"), parent=self)
             self.addtostart.setChecked(True)
             self.addtodesk = QCheckBox(t("wizard.shortcuts.desktop"), parent=self)
             self.addtodesk.setChecked(True)
+            self.use_file_associations.setChecked(association_is_registered())
 
             self.layout_.insertWidget(0, self.addtostart)
             self.layout_.insertWidget(1, self.addtodesk)
@@ -249,32 +305,26 @@ class ShortcutsPage(BasicOnboardingPage):
             if self.select is not None:  # then we should make a desktop file
                 assert self.select.path is not None
 
-                if self.select.path.is_dir():
-                    pth = self.select.path / get_default_program_shortcut_destination().name
-                else:
-                    pth = self.select.path
-
+                self.select.path.mkdir(parents=True, exist_ok=True)
+                pth = self.select.path / get_default_program_shortcut_destination().name
                 generate_program_shortcut(pth, exe=str(self.prop_settings.exe_location))
                 return
 
             if self.platform == "Windows":
                 register_windows_filetypes(exe=str(self.prop_settings.exe_location))
-
         elif self.platform == "Windows":
-            assert sys.platform == "win32"
-            from win32comext.shell import shell, shellcon
+            unregister_windows_filetypes()
 
+        if self.platform == "Windows":
             if self.addtostart.isChecked():
                 generate_program_shortcut(
                     get_default_program_shortcut_destination(),
                     exe=str(self.prop_settings.exe_location),
                 )
             if self.addtodesk.isChecked():
-                desktop = Path(shell.SHGetFolderPath(0, shellcon.CSIDL_DESKTOP, 0, 0))
-
                 try:
                     generate_program_shortcut(
-                        desktop,
+                        get_desktop_program_shortcut_destination(),
                         exe=str(self.prop_settings.exe_location),
                     )
                 except Exception as e:

@@ -7,6 +7,11 @@ welcome:
     這個步驟只需要進行一次。
     所有設定日後都可以更改。
 
+install:
+  title: 安裝位置
+  subtitle: Blender Launcher 會安裝到此資料夾。
+  location: "將 Blender Launcher 安裝至："
+
 library:
   title: Blender Launcher 資源庫位置
   subtitle: 請確認此資料夾有足夠的儲存空間，可下載並存放所有需要的版本。

@@ -158,6 +158,8 @@ uv run source/main.py
 
 These scripts will create a standalone executable using PyInstaller. Once finished, the executable can be found under the `Blender-Launcher-V2/dist/release` folder.
 
+On Windows and Linux, add `--onedir` to build the [installer version](installation.md#installer-or-portable-build). It is created under the `Blender-Launcher-V2/dist/onedir` folder. Without this option, the scripts build the portable version.
+
 
 ## Documentation
 
