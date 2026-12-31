@@ -1,10 +1,10 @@
 import datetime
-import os
 from pathlib import Path
 
 import pytest
 from semver import Version
 
+from source.modules import build_info
 from source.modules.build_info import (
     BuildInfo,
     LaunchOpenLast,
@@ -12,9 +12,6 @@ from source.modules.build_info import (
     get_args,
     parse_blender_ver,
 )
-from source.modules.platform_utils import get_platform
-from source.modules.settings import get_bash_arguments, get_use_nohup, set_bash_arguments
-from tests.config import SKIP_TESTS_THAT_MODIFY_CONFIG
 
 
 def test_parser():
@@ -42,84 +39,64 @@ def test_parser():
             assert parse_blender_ver(txt, True) == ver
 
 
-# TODO: Make all branches of this test, and get_args, OS-agnostic
-@pytest.mark.skipif(
-    SKIP_TESTS_THAT_MODIFY_CONFIG and get_platform() == "Linux",
-    reason="get_args() changes its output based on the config",
+WIN_EXE = str(Path("/blender/blender.exe"))
+MAC_OPEN = "open -W -n /blender/Blender/Blender.app --args"
+
+
+@pytest.mark.parametrize("nohup", [False, True])
+@pytest.mark.parametrize(
+    ("kwargs", "windows", "linux", "macos"),
+    [
+        ({}, [WIN_EXE], '{nohup} "/blender/blender" ', MAC_OPEN),
+        ({"linux_nohup": False}, [WIN_EXE], ' "/blender/blender" ', MAC_OPEN),
+        ({"linux_nohup": True}, [WIN_EXE], 'nohup "/blender/blender" ', MAC_OPEN),
+        (
+            {"exe": "bforartists.exe"},
+            ["cmd", "/C", str(Path("/blender/bforartists.exe"))],
+            '{nohup} "/blender/blender" ',
+            MAC_OPEN,
+        ),
+        (
+            {"custom_executable": "bforartists"},
+            [str(Path("/blender/bforartists"))],
+            '{nohup} "/blender/bforartists" ',
+            "open -W -n /blender/bforartists --args",
+        ),
+        (
+            {"launch_mode": LaunchOpenLast()},
+            [WIN_EXE, "--open-last"],
+            '{nohup} "/blender/blender"  --open-last',
+            f"{MAC_OPEN} --open-last",
+        ),
+        (
+            {"launch_mode": LaunchWithBlendFile(Path("/file.blend"))},
+            [WIN_EXE, str(Path("/file.blend"))],
+            '{nohup} "/blender/blender"  "/file.blend"',
+            f'{MAC_OPEN} "/file.blend"',
+        ),
+    ],
+    ids=["default", "nohup_off", "nohup_on", "exe", "custom_executable", "open_last", "blend_file"],
 )
-def test_get_args():
-    root = os.path.abspath(os.sep)
-    win_root = root.rstrip("\\")
-    info = BuildInfo(os.path.join(root, "blender"), "4.0.0", "ffffffff", datetime.datetime(2024, 12, 12), "daily")  # noqa: DTZ001
-    info_c = BuildInfo(
-        os.path.join(root, "blender"),
-        "0.0.0",
-        "",
-        datetime.datetime(2024, 12, 12),  # noqa: DTZ001
+@pytest.mark.parametrize("platform", ["Windows", "Linux", "macOS"])
+def test_get_args(monkeypatch, platform, kwargs, windows, linux, macos, nohup):
+    monkeypatch.setattr(build_info, "get_platform", lambda: platform)
+    monkeypatch.setattr(build_info, "get_library_folder", lambda: Path("/library"))
+    monkeypatch.setattr(build_info, "get_blender_startup_arguments", lambda: "")
+    monkeypatch.setattr(build_info, "get_bash_arguments", lambda: "")
+    monkeypatch.setattr(build_info, "get_use_nohup", lambda: nohup)
+
+    kwargs = dict(kwargs)
+    info = BuildInfo(
+        "/blender",
+        "4.0.0",
+        "ffffffff",
+        datetime.datetime(2024, 12, 12, tzinfo=datetime.UTC),
         "daily",
-        custom_executable="bforartists",
+        custom_executable=kwargs.pop("custom_executable", None),
     )
-
-    idx = ["Windows", "Linux", "macOS"].index(get_platform())
-
-    bstr = ""
-    if idx == 1:
-        bargs = get_bash_arguments()
-        nohupArgs = get_use_nohup()
-        if nohupArgs:
-            bstr = "nohup"
-        set_bash_arguments("")
-        #set_use_nohup(False)
-    x = [
-        (
-            get_args(info=info),
-            [win_root + "\\blender\\blender.exe"],
-            f'{bstr} "/blender/blender" ',
-            "open -W -n /blender/Blender/Blender.app --args",
-        ),
-        (
-            get_args(info=info, linux_nohup=False),
-            [win_root + "\\blender\\blender.exe"],
-            ' "/blender/blender" ',
-            "open -W -n /blender/Blender/Blender.app --args",
-        ),
-        (
-            get_args(info=info, linux_nohup=True),
-            [win_root + "\\blender\\blender.exe"],
-            'nohup "/blender/blender" ',
-            "open -W -n /blender/Blender/Blender.app --args",
-        ),
-        (
-            get_args(info=info, exe="bforartists.exe"),
-            ["cmd", "/C", win_root + "\\blender\\bforartists.exe"],
-            f'{bstr} "/blender/blender" ',
-            "open -W -n /blender/Blender/Blender.app --args",
-        ),
-        (
-            get_args(info=info_c),
-            [win_root + "\\blender\\bforartists"],
-            f'{bstr} "/blender/bforartists" ',
-            "open -W -n /blender/Blender/Blender.app --args",
-        ),
-        (
-            get_args(info=info, launch_mode=LaunchOpenLast()),
-            [win_root + "\\blender\\blender.exe", "--open-last"],
-            f'{bstr} "/blender/blender"  --open-last',
-            "open -W -n /blender/Blender/Blender.app --args --open-last",
-        ),
-        (
-            get_args(info=info, launch_mode=LaunchWithBlendFile(Path(root) / "file.blend")),
-            [win_root + "\\blender\\blender.exe", win_root + "\\file.blend"],
-            f'{bstr} "/blender/blender"  "/file.blend"',
-            'open -W -n /blender/Blender/Blender.app --args --open-last "/file.blend"',
-        ),
-    ]
-
-    if idx == 1:
-        set_bash_arguments(bargs)
-
-    from pprint import pprint
-
-    for i in x:
-        pprint(i)
-        assert i[0] == i[idx + 1]
+    expected = {
+        "Windows": windows,
+        "Linux": linux.format(nohup="nohup" if nohup else ""),
+        "macOS": macos,
+    }
+    assert get_args(info, **kwargs) == expected[platform]
