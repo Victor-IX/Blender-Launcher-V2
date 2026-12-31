@@ -41,7 +41,7 @@ class FakeManager:
 def make_scraper(monkeypatch, tmp_path, pages, cached_date=None):
     monkeypatch.setattr(stable, "stable_cache_path", lambda: tmp_path / "stable.json")
     monkeypatch.setattr(stable, "get_platform", lambda: "Linux")
-    monkeypatch.setattr(stable, "get_minimum_blender_stable_version", lambda: "None")
+    monkeypatch.setattr(stable, "get_minimum_blender_stable_version", lambda: "3.0")
     monkeypatch.setattr(stable, "regex_filter", lambda _: re.compile("linux.*tar"))
     scraper = stable.ScraperStable(FakeManager(pages), Mock())  # type: ignore
     if cached_date:

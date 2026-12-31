@@ -15,6 +15,7 @@ import dateparser
 from bs4 import BeautifulSoup
 from bs4.filter import SoupStrainer
 from i18n import t
+from modules.bl_api_manager import read_blender_version_list
 from modules.blender_mirrors import MIRROR_URLS, RELEASE_URL, is_cloudflare_challenge, official_url
 from modules.build_info import BuildInfo, parse_blender_ver
 from modules.platform_utils import get_architecture, get_platform, stable_cache_path
@@ -156,18 +157,11 @@ class ScraperStable(BuildScraper):
         else:
             self.stable_error.emit(t("msg.err.stable.no_releases"))
 
-    def _get_minimum_smver_version(self):
-        minimum_version_str = get_minimum_blender_stable_version()
-        if minimum_version_str == "None":
-            minimum_smver_version = Version(2, 48, 0)
-        else:
-            major, minor = minimum_version_str.split(".")
-            minimum_smver_version = Version(int(major), int(minor), 0)
-
+    def _get_minimum_smver_version(self) -> Version:
         if self.force_build_cache:
-            minimum_smver_version = Version(2, 48, 0)
-
-        return minimum_smver_version
+            return min(read_blender_version_list())
+        major, minor = get_minimum_blender_stable_version().split(".")
+        return Version(int(major), int(minor), 0)
 
     def _parse_release_folders(self, releases, url: str, minimum_version: Version) -> list[ReleaseFolder]:
         folders = []
@@ -281,10 +275,11 @@ class ScraperStable(BuildScraper):
         parsed_time = dateparser.parse(f"{match.group(1)} {match.group(2)} GMT")
         return parsed_time.astimezone() if parsed_time is not None else None
 
-    def new_blender_build(self, tag, folder: ReleaseFolder, content):
+    @staticmethod
+    def new_blender_build(tag, folder: ReleaseFolder, content):
         link = official_url(urljoin(folder.url, tag["href"])).rstrip("/")
 
-        commit_time = self._parse_commit_time(tag["href"], content)
+        commit_time = ScraperStable._parse_commit_time(tag["href"], content)
         if commit_time is None:
             if folder.modified_date is None:
                 logger.warning(f"No date found for {link}, skipping it")
