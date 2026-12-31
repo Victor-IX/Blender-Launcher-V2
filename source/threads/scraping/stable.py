@@ -5,7 +5,8 @@ import json
 import logging
 import re
 import sys
-import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin
@@ -14,9 +15,11 @@ import dateparser
 from bs4 import BeautifulSoup
 from bs4.filter import SoupStrainer
 from i18n import t
+from modules.bl_api_manager import read_blender_version_list
+from modules.blender_mirrors import MIRROR_URLS, RELEASE_URL, is_cloudflare_challenge, official_url
 from modules.build_info import BuildInfo, parse_blender_ver
 from modules.platform_utils import get_architecture, get_platform, stable_cache_path
-from modules.scraper_cache import ScraperCache
+from modules.scraper_cache import ScraperCache, StableFolder
 from modules.settings import get_minimum_blender_stable_version
 from semver import Version
 from threads.scraping.base import BuildScraper, regex_filter
@@ -33,13 +36,12 @@ logger = logging.getLogger()
 HASH_RE = re.compile(r"\w{12}")
 BLENDER_X_X = re.compile(r"Blender(\d+\.\d+)")
 
-_CLOUDFLARE_CHALLENGE_MARKERS = (b"Just a moment", b"cf_chl_opt", b"challenge-platform")
-_CLOUDFLARE_CHALLENGE_RETRIES = 3
-_CLOUDFLARE_CHALLENGE_RETRY_DELAY = 2.0
 
-
-def _is_cloudflare_challenge(content: bytes) -> bool:
-    return any(marker in content for marker in _CLOUDFLARE_CHALLENGE_MARKERS)
+@dataclass(frozen=True)
+class ReleaseFolder:
+    version: Version
+    url: str
+    modified_date: datetime | None
 
 
 class ScraperStable(BuildScraper):
@@ -62,7 +64,7 @@ class ScraperStable(BuildScraper):
 
     def scrape(self) -> Generator[BuildInfo, None, None]:
         if not self.force_build_cache:
-            yield from self.scrape_stable_releases()
+            yield from filter(self._match_arch, self.scrape_stable_releases())
             return
 
         for platform in ["Windows", "linux", "macOS"]:
@@ -72,30 +74,39 @@ class ScraperStable(BuildScraper):
         self._prepare_force_build_cache(platform)
 
         link_filter = regex_filter(platform)
-        url = "https://download.blender.org/release/"
-
-        content, was_challenged = self._fetch_release_index(url)
-        if content is None:
-            return
-
-        soup = BeautifulSoup(content, "lxml")
-
-        releases = soup.find_all(href=BLENDER_X_X)
-        if not any(releases):
-            self._report_no_releases(content, was_challenged)
-            return
-
         minimum_smver_version = self._get_minimum_smver_version()
 
+        url, content, was_challenged = self._fetch_release_index()
+        releases = BeautifulSoup(content, "lxml").find_all(href=BLENDER_X_X) if content else []
+        if not releases:
+            self._report_no_releases(content, was_challenged)
+            yield from self._cached_builds(minimum_smver_version)
+            return
+
+        folders = self._parse_release_folders(releases, url, minimum_smver_version)
+
         cache_modified = False
-        for release in releases:
-            release_cache_modified = yield from self._process_release(
-                release, url, link_filter, minimum_smver_version, platform
-            )
-            cache_modified = cache_modified or release_cache_modified
+        for folder in folders:
+            if folder.modified_date is None:
+                yield from self._fetch_folder_builds(folder, link_filter) or []
+                continue
+
+            refreshed = self._refresh_folder(folder, link_filter, skip_older=url != RELEASE_URL)
+            cache_modified |= refreshed
+
+            if folder.version in self.cache and (refreshed or not self.force_build_cache):
+                yield from self.cache[folder.version].assets
 
         if cache_modified:
             self._save_cache()
+
+    def _match_arch(self, build: BuildInfo) -> bool:
+        # ruff: disable[SIM103]
+        if self.platform == "macOS" and ("arm64" in build.link) == (self.architecture != "arm64"):
+            return False
+
+        return True
+        # ruff: enable[SIM103]
 
     def _prepare_force_build_cache(self, platform):
         # Use for cache building only
@@ -105,30 +116,38 @@ class ScraperStable(BuildScraper):
             self.cache = ScraperCache.from_file_or_default(self.cache_path)
             logging.debug(f"Scraping stable releases for {platform}")
 
-    def _fetch_release_index(self, url):
-        content = b""
-        was_challenged = False
-        for attempt in range(1, _CLOUDFLARE_CHALLENGE_RETRIES + 1):
-            r = self.manager.request("GET", url)
-            if r is None:
-                return None, was_challenged
+    def _fetch_release_index(self) -> tuple[str, bytes | None, bool]:
+        content, was_challenged = self._fetch_listing(RELEASE_URL)
+        if not was_challenged:
+            return RELEASE_URL, content, False
 
-            content = r.data
-            r.release_conn()
-            r.close()
+        mirror = MIRROR_URLS[0]
+        logger.warning(f"download.blender.org returned a Cloudflare challenge page; using {mirror}")
+        content, _ = self._fetch_listing(mirror)
+        return mirror, content, True
 
-            if not _is_cloudflare_challenge(content):
-                break
+    def _cached_builds(self, minimum_version: Version) -> Generator[BuildInfo, None, None]:
+        if self.force_build_cache:
+            return
+        for version, folder in self.cache.folders.items():
+            if version >= minimum_version:
+                yield from folder.assets
 
-            was_challenged = True
-            logger.warning(
-                f"download.blender.org returned a Cloudflare challenge page "
-                f"(attempt {attempt}/{_CLOUDFLARE_CHALLENGE_RETRIES}) for {self.platform}"
-            )
-            if attempt < _CLOUDFLARE_CHALLENGE_RETRIES:
-                time.sleep(_CLOUDFLARE_CHALLENGE_RETRY_DELAY)
+    def _fetch_listing(self, url) -> tuple[bytes | None, bool]:
+        r = self.manager.request("GET", url, timeout=10)
+        if r is None:
+            return None, False
 
-        return content, was_challenged
+        content = r.data
+        r.release_conn()
+        r.close()
+
+        if is_cloudflare_challenge(r.headers, content):
+            return None, True
+        if r.status >= 400:
+            logger.warning(f"HTTP {r.status} for {url}")
+            return None, False
+        return content, False
 
     def _report_no_releases(self, content, was_challenged):
         logger.info(f"Failed to gather stable releases for {self.platform}")
@@ -138,70 +157,59 @@ class ScraperStable(BuildScraper):
         else:
             self.stable_error.emit(t("msg.err.stable.no_releases"))
 
-    def _get_minimum_smver_version(self):
-        minimum_version_str = get_minimum_blender_stable_version()
-        if minimum_version_str == "None":
-            minimum_smver_version = Version(2, 48, 0)
-        else:
-            major, minor = minimum_version_str.split(".")
-            minimum_smver_version = Version(int(major), int(minor), 0)
-
+    def _get_minimum_smver_version(self) -> Version:
         if self.force_build_cache:
-            minimum_smver_version = Version(2, 48, 0)
+            return min(read_blender_version_list())
+        major, minor = get_minimum_blender_stable_version().split(".")
+        return Version(int(major), int(minor), 0)
 
-        return minimum_smver_version
+    def _parse_release_folders(self, releases, url: str, minimum_version: Version) -> list[ReleaseFolder]:
+        folders = []
+        for release in releases:
+            match = BLENDER_X_X.search(release["href"])
+            if match is None:
+                continue
+            version = parse_blender_ver(match.group(1))
+            if version >= minimum_version:
+                folders.append(ReleaseFolder(version, urljoin(url, release["href"]), self._parse_folder_date(release)))
+        return folders
 
-    def _process_release(self, release, url, link_filter, minimum_smver_version, platform):
-        """Yield builds discovered for a single release entry; returns whether the cache was modified."""
-        href = release["href"]
-        if not isinstance(href, str):
-            logger.warning(f"Unexpected type for href: {href}")
+    @staticmethod
+    def _parse_folder_date(release) -> datetime | None:
+        text = release.find_next_sibling(string=True)
+        date_str = " ".join(text.split()[:2]) if text else ""
+        if not date_str:
+            return None
+        with contextlib.suppress(ValueError):
+            return dateparser.parse(date_str)
+        return None
+
+    def _refresh_folder(self, folder: ReleaseFolder, link_filter: re.Pattern, skip_older: bool) -> bool:
+        """Updates the cached builds of a folder if its date changed; returns whether it did."""
+        assert folder.modified_date is not None
+        if folder.version in self.cache:
+            cached_date = self.cache[folder.version].modified_date
+            if folder.modified_date == cached_date:
+                logger.debug(f"Skipping {folder.url}: {cached_date} for platform {self.platform}")
+                return False
+            # out-of-date mirrors shouldn't replace newer cached builds
+            if skip_older and folder.modified_date.replace(tzinfo=None) < cached_date.replace(tzinfo=None):
+                logger.debug(f"Skipping {folder.url}: older than the cache ({cached_date})")
+                return False
+
+        builds = self._fetch_folder_builds(folder, link_filter)
+        if builds is None:
             return False
-        match = re.search(pattern=BLENDER_X_X, string=href)
-        if match is None:
-            return False
 
-        ver = parse_blender_ver(match.group(1))
-        if ver < minimum_smver_version:
-            return False
+        logger.debug(f"Caching {folder.url}: {folder.modified_date} for platform {self.platform}")
+        self.cache.folders[folder.version] = StableFolder(builds, folder.modified_date)
+        return True
 
-        # Check modified dates of folders, if available
-        date_sibling = release.find_next_sibling(string=True)
-        if date_sibling:
-            date_str = " ".join(date_sibling.strip().split()[:2])
-            with contextlib.suppress(ValueError):
-                modified_date = dateparser.parse(date_str)
-                if modified_date is None:
-                    return False
-                if ver not in self.cache:
-                    logger.debug(f"Creating new folder for version {ver}")
-                    folder = self.cache.new_build(ver)
-                else:
-                    folder = self.cache[ver]
-
-                cache_modified = False
-                if folder.modified_date != modified_date:
-                    folder.assets.clear()
-                    for build in self.scrap_download_links(urljoin(url, href), link_filter):
-                        folder.assets.append(build)
-                        yield build
-
-                    logger.debug(
-                        f"Caching {href}: {modified_date} (previous was {folder.modified_date}) for platform {platform}"
-                    )
-                    folder.modified_date = modified_date
-                    cache_modified = True
-                else:
-                    logger.debug(f"Skipping {href}: {modified_date} for platform {platform}")
-
-                builds = self.cache[ver].assets
-
-                if not self.force_build_cache:
-                    yield from builds
-                return cache_modified
-
-        yield from self.scrap_download_links(urljoin(url, href), link_filter)
-        return False
+    def _fetch_folder_builds(self, folder: ReleaseFolder, link_filter: re.Pattern) -> list[BuildInfo] | None:
+        content, _ = self._fetch_listing(folder.url)
+        if content is None:
+            return None
+        return list(self.scrap_download_links(folder, link_filter, content))
 
     def _save_cache(self):
         cache_path = self.cache_path
@@ -247,43 +255,36 @@ class ScraperStable(BuildScraper):
         except OSError:
             logger.exception(f"Failed to write cache to {cache_path}")
 
-    def scrap_download_links(self, url, link_filter: re.Pattern, _limit=None):
-        r = self.manager.request("GET", url)
-
-        if r is None:
-            return
-
-        content = r.data
-
+    def scrap_download_links(self, folder: ReleaseFolder, link_filter: re.Pattern, content: bytes, _limit=None):
         soup_stainer = SoupStrainer("a", href=True)
         soup = BeautifulSoup(content, "lxml", parse_only=soup_stainer)
 
         for tag in soup.find_all(limit=_limit, href=link_filter):
-            build_info = self.new_blender_build(tag, url, content)
+            build_info = self.new_blender_build(tag, folder, content)
 
             if build_info is not None:
                 yield build_info
 
-        r.release_conn()
-        r.close()
-
-    def new_blender_build(self, tag, url, content):
-        link = urljoin(url, tag["href"]).rstrip("/")
-
+    @staticmethod
+    def _parse_commit_time(href: str, content: bytes) -> datetime | None:
         # Get commit time from content instead of creating a new request for each build
-        pattern = re.compile(r'href="[^"]*' + re.escape(tag["href"]) + r'"')
+        pattern = re.compile(r'href="[^"]*' + re.escape(href) + r'".*?(\d{1,2}-\w{3}-\d{4})\s+(\d{2}:\d{2})')
+        match = pattern.search(content.decode("utf-8"))
+        if match is None:
+            return None
+        parsed_time = dateparser.parse(f"{match.group(1)} {match.group(2)} GMT")
+        return parsed_time.astimezone() if parsed_time is not None else None
 
-        for line in content.decode("utf-8").splitlines():
-            if pattern.search(line):
-                time_pattern = r"(\d{1,2}-\w{3}-\d{4})\s+(\d{2}:\d{2})"
-                match = re.search(time_pattern, line)
-                if match:
-                    date = match.group(1)
-                    time = match.group(2)
-                    datetime_str = f"{date} {time} GMT"
-                    parsed_time = dateparser.parse(datetime_str)
-                    if parsed_time is not None:
-                        commit_time = parsed_time.astimezone()
+    @staticmethod
+    def new_blender_build(tag, folder: ReleaseFolder, content):
+        link = official_url(urljoin(folder.url, tag["href"])).rstrip("/")
+
+        commit_time = ScraperStable._parse_commit_time(tag["href"], content)
+        if commit_time is None:
+            if folder.modified_date is None:
+                logger.warning(f"No date found for {link}, skipping it")
+                return None
+            commit_time = folder.modified_date.replace(tzinfo=UTC).astimezone()
 
         build_hash: str | None = None
         stem = Path(link).stem
@@ -293,14 +294,5 @@ class ScraperStable(BuildScraper):
             build_hash = match[-1].replace("-", "")
 
         subversion = parse_blender_ver(stem, search=True)
-
-        if self.platform == "macOS":
-            # Skip Intel builds on Apple Silicon
-            if self.architecture == "arm64" and "arm64" not in link:
-                return None
-
-            # Skip Apple Silicon builds on Intel
-            if self.architecture == "x64" and "x64" not in link:
-                return None
 
         return BuildInfo(link, str(subversion), build_hash, commit_time, "stable")

@@ -4,14 +4,13 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-from modules.platform_utils import get_config_path, get_platform
+from modules.platform_utils import get_config_path, get_platform, stable_cache_path
 from semver import Version
 
 logger = logging.getLogger()
 
 CONFIG_PATH = Path(get_config_path())
 BL_API_PATH = CONFIG_PATH / "Blender Launcher API.json"
-STABLE_BUILD_PATH = CONFIG_PATH / "stable_builds.json"
 
 if getattr(sys, "frozen", False):
     INTERNAL_BL_API_PATH = Path(getattr(sys, "_MEIPASS", "")) / "files/blender_launcher_api.json"
@@ -24,8 +23,9 @@ else:
 
 
 def update_stable_builds_cache(data: dict | None) -> None:
+    cache_path = stable_cache_path()
     try:
-        CONFIG_PATH.mkdir(parents=True, exist_ok=True)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
         if data is None and INTERNAL_STABLE_BUILD_PATH.is_file():
             logger.debug("No data provided; trying to read stable builds from internal file.")
             data = load_json(INTERNAL_STABLE_BUILD_PATH)
@@ -33,10 +33,10 @@ def update_stable_builds_cache(data: dict | None) -> None:
             logger.critical("Failed to acquire build cache API data.")
             return
 
-        if STABLE_BUILD_PATH.is_file():
+        if cache_path.is_file():
             logger.debug("Reading build cache version from existing file.")
             try:
-                current_data = load_json(STABLE_BUILD_PATH)
+                current_data = load_json(cache_path)
                 version_current = float(current_data.get("api_file_version", -1))
                 version_new = float(data.get("api_file_version", 0))
                 if version_current >= version_new:
@@ -51,9 +51,9 @@ def update_stable_builds_cache(data: dict | None) -> None:
             except Exception:
                 logger.exception("Failed to compare build cache versions from existing file. Overwriting file.")
 
-        with STABLE_BUILD_PATH.open("w", encoding="utf-8") as f:
+        with cache_path.open("w", encoding="utf-8") as f:
             json.dump(data, f, indent=1)
-            logger.info(f"Created or updated stable builds cache file in {STABLE_BUILD_PATH}")
+            logger.info(f"Created or updated stable builds cache file in {cache_path}")
     except OSError as e:
         logger.exception(f"Failed to write stable builds cache: {e}")
     except Exception as e:
