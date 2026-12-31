@@ -63,7 +63,7 @@ class ScraperStable(BuildScraper):
 
     def scrape(self) -> Generator[BuildInfo, None, None]:
         if not self.force_build_cache:
-            yield from self.scrape_stable_releases()
+            yield from filter(self._match_arch, self.scrape_stable_releases())
             return
 
         for platform in ["Windows", "linux", "macOS"]:
@@ -98,6 +98,14 @@ class ScraperStable(BuildScraper):
 
         if cache_modified:
             self._save_cache()
+
+    def _match_arch(self, build: BuildInfo) -> bool:
+        # ruff: disable[SIM103]
+        if self.platform == "macOS" and ("arm64" in build.link) == (self.architecture != "arm64"):
+            return False
+
+        return True
+        # ruff: enable[SIM103]
 
     def _prepare_force_build_cache(self, platform):
         # Use for cache building only
@@ -291,14 +299,5 @@ class ScraperStable(BuildScraper):
             build_hash = match[-1].replace("-", "")
 
         subversion = parse_blender_ver(stem, search=True)
-
-        if self.platform == "macOS":
-            # Skip Intel builds on Apple Silicon
-            if self.architecture == "arm64" and "arm64" not in link:
-                return None
-
-            # Skip Apple Silicon builds on Intel
-            if self.architecture == "x64" and "x64" not in link:
-                return None
 
         return BuildInfo(link, str(subversion), build_hash, commit_time, "stable")

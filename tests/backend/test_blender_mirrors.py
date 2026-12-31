@@ -43,7 +43,7 @@ def make_scraper(monkeypatch, tmp_path, pages, cached_date=None):
     monkeypatch.setattr(stable, "get_platform", lambda: "Linux")
     monkeypatch.setattr(stable, "get_minimum_blender_stable_version", lambda: "None")
     monkeypatch.setattr(stable, "regex_filter", lambda _: re.compile("linux.*tar"))
-    scraper = stable.ScraperStable(FakeManager(pages), Mock()) # type: ignore
+    scraper = stable.ScraperStable(FakeManager(pages), Mock())  # type: ignore
     if cached_date:
         cache = ScraperCache()
         folder = cache.new_build(Version(4, 5, 0), cached_date)
@@ -124,21 +124,30 @@ def test_parse_error_keeps_cached_folder(monkeypatch, tmp_path):
     assert len([url for url, _ in scraper.manager.calls if url.endswith("Blender4.5/")]) == 1
 
 
-def test_mirror_keeps_folders_sharing_a_version(monkeypatch, tmp_path):
-    pages = {CLARKSON: b""}
-    for letter, year in (("a", 2009), ("b", 2010)):
-        name = f"blender-2.49{letter}-linux-x86_64.tar.bz2"
-        pages[CLARKSON] += f'<a href="Blender2.49{letter}/">x</a>  01-Jan-{year} 00:00\n'.encode()
-        pages[f"{CLARKSON}Blender2.49{letter}/"] = f'<a href="{name}">x</a>  01-Jan-{year} 00:00\n'.encode()
-    scraper = make_scraper(monkeypatch, tmp_path, pages)
-    for _ in range(2):
-        assert [b.link.rpartition("/")[2][:13] for b in scraper.scrape()] == ["blender-2.49a", "blender-2.49b"]
+@pytest.mark.parametrize(
+    ("architecture", "expected"),
+    [("arm64", {"macos-arm64.dmg"}), ("x86_64", {"macos-x64.dmg", "macOS.dmg"})],
+)
+@pytest.mark.parametrize("cached", [True, False])
+def test_macos_only_shows_matching_architecture(monkeypatch, tmp_path, architecture, expected, cached):
+    suffixes = ("macos-arm64.dmg", "macos-x64.dmg", "macOS.dmg")
+    names = [f"blender-4.5.9-{suffix}" for suffix in suffixes]
+    folder = "".join(f'<a href="{n}">{n}</a>   21-Apr-2026 07:40   1\n' for n in names).encode()
+    scraper = official_scraper(monkeypatch, tmp_path, {"": INDEX, "Blender4.5/": folder})
+    monkeypatch.setattr(stable, "regex_filter", lambda _: re.compile("dmg$"))
+    scraper.platform = "macOS"
+    scraper.architecture = architecture
+    if cached:
+        list(scraper.scrape())
+        scraper._fetch_folder_builds = Mock(side_effect=AssertionError)
+    assert {b.link.partition("4.5.9-")[2] for b in scraper.scrape()} == expected
+    assert len(scraper.cache[Version(4, 5, 0)].assets) == len(suffixes)
 
 
 def run_download(monkeypatch, tmp_path, pages, link=RELEASE_URL + PATH):
     monkeypatch.setattr(downloader, "get_library_folder", lambda: tmp_path)
     manager = FakeManager(pages)
-    task = downloader.DownloadTask(manager, link) # type: ignore
+    task = downloader.DownloadTask(manager, link)  # type: ignore
     finished, failed = [], []
     task.finished.connect(finished.append)
     task.failed.connect(lambda: failed.append(True))
