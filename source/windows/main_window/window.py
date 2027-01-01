@@ -14,11 +14,10 @@ from typing import TYPE_CHECKING
 from i18n import t
 from items.base_list_widget_item import BaseListWidgetItem
 from modules._resources_rc import RESOURCES_AVAILABLE
-from modules.bl_instance_handler import BLInstanceHandler
+from modules.bl_instance_handler import BLInstanceHandler, is_launcher_running
 from modules.build_info import ReadBuildTask
 from modules.connection_manager import ConnectionManager
 from modules.enums import MessageType
-from modules.file_utils import retry_on_permission_error
 from modules.platform_utils import (
     _check_call,
     _popen,
@@ -28,7 +27,9 @@ from modules.platform_utils import (
     get_platform,
     get_running_app_bundle,
     is_frozen,
+    is_installer,
 )
+from modules.self_update import create_updater
 from modules.settings import (
     create_library_folders,
     get_check_for_new_builds_on_startup,
@@ -170,8 +171,9 @@ class BlenderLauncher(BaseWindow):
 
 
         # Server
-        self.instance_handler = BLInstanceHandler(self.version, self)
-        self.instance_handler.show_launcher.connect(self._show)
+        if not is_installer():
+            self.instance_handler = BLInstanceHandler(self.version, self)
+            self.instance_handler.show_launcher.connect(self._show)
 
         # Quick Launch
         self.quick_launch_handler = QuickLaunchHandler(self)
@@ -220,10 +222,16 @@ class BlenderLauncher(BaseWindow):
             )
             dlg.cancelled.connect(set_dont_show_resource_warning)
 
+        if is_installer():
+            # Without a tray icon, closing the last window must not leave the installer running
+            self.app.lastWindowClosed.connect(self._force_quit)
+            self.show_installer(install_only=get_first_time_setup_seen() and not force_first_time)
+            return
+
         if (not get_first_time_setup_seen()) or force_first_time:
             self.onboarding_window = OnboardingWindow(version, self)
             self.onboarding_window.accepted.connect(lambda: self.draw())
-            self.onboarding_window.cancelled.connect(self.app.quit)
+            self.onboarding_window.cancelled.connect(self._force_quit)
             self.onboarding_window.show()
             return
 
@@ -248,6 +256,19 @@ class BlenderLauncher(BaseWindow):
             purge_temp_folder()
 
         self.draw()
+
+    def show_installer(self, install_only: bool):
+        if is_launcher_running():
+            self.dlg = Popup.warning(
+                message=t("msg.popup.close_before_install"),
+                buttons=[Popup.Button.RETRY, Popup.Button.CANCEL],
+            )
+            self.dlg.accepted.connect(lambda: self.show_installer(install_only))
+            return
+
+        self.onboarding_window = OnboardingWindow(self.version, self, install_only)
+        self.onboarding_window.cancelled.connect(self._force_quit)
+        self.onboarding_window.show()
 
     def prompt_library_folder(self):
         library_folder = get_default_library_folder().as_posix()
@@ -502,8 +523,6 @@ class BlenderLauncher(BaseWindow):
 
         # Create a copy of the launcher to act as an updater program, so the
         # original can be replaced while the updater runs.
-        bl_name, blu_name = get_launcher_name()
-
         if self.platform == "macOS":
             # The launcher is a .app bundle: ditto copies the whole bundle
             # (shutil.copy cannot copy directories), then launch it with `open`.
@@ -511,7 +530,7 @@ class BlenderLauncher(BaseWindow):
             if app_bundle is None:
                 logger.error("Could not locate the running .app bundle; cannot self-update.")
                 return
-            updater_bundle = app_bundle.parent / blu_name
+            updater_bundle = app_bundle.parent / get_launcher_name()[1]
             if updater_bundle.exists():
                 shutil.rmtree(updater_bundle, ignore_errors=True)
             _check_call(["ditto", app_bundle.as_posix(), updater_bundle.as_posix()])
@@ -519,11 +538,7 @@ class BlenderLauncher(BaseWindow):
             self.quit_()
             return
 
-        cwd = get_cwd()
-        source = cwd / bl_name
-        dist = cwd / blu_name
-
-        retry_on_permission_error(shutil.copy, source, dist)
+        dist = create_updater()
 
         # Run 'Blender Launcher Updater.exe' with '-update' flag
         if self.platform == "Windows":

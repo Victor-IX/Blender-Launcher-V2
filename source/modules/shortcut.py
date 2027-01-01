@@ -186,6 +186,14 @@ def get_default_program_shortcut_destination():
     return get_default_shortcut_destination("Blender Launcher")
 
 
+def get_desktop_program_shortcut_destination() -> Path:
+    assert sys.platform == "win32"
+    from win32comext.shell import shell, shellcon
+
+    desktop = Path(shell.SHGetFolderPath(0, shellcon.CSIDL_DESKTOP, 0, 0))
+    return desktop / get_default_program_shortcut_destination().name
+
+
 def get_default_shortcut_destination(shortcut_name):
     """Returns the default folder to where a shortcut with name 'shortcut_name' should be saved."""
     # TODO: Default to desktop if shortcut already exist in start menu
@@ -237,7 +245,7 @@ def generate_program_shortcut(destination: Path, exe=sys.executable):
 
         wscript.Arguments = args
 
-        wscript.WorkingDirectory = get_cwd().as_posix()
+        wscript.WorkingDirectory = (Path(exe).parent if is_frozen() else get_cwd()).as_posix()
         wscript.WindowStyle = 0
         wscript.save()
 

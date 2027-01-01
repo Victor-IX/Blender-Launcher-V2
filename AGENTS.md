@@ -22,7 +22,7 @@ uv run python scripts/language_coverage.py --language fr       # missing transla
 
 - `build_style.py` must run once before the first launch, and again after any change to `source/resources/styles/*.css`, `resources.qrc` or the icons. `run.ps1` (Windows) runs it and then the app.
 - `make test` points at a file with no tests; use `uv run pytest`.
-- Executables are built with PyInstaller through `scripts/build_{win.bat,linux.sh,mac.sh}`, only for the platform you are on. Output goes to `dist/release`.
+- Executables are built with PyInstaller through `scripts/build_{win.bat,linux.sh,mac.sh}`, only for the platform you are on. Output goes to `dist/release`. On Windows and Linux, `--onedir` builds the installer version to `dist/onedir`.
 - Docs: `cd docs && uv run zensical serve`.
 
 Useful app flags: `-debug`, `--offline` (no scraping), `--instanced` (skip the single-instance check), `-force-first-time` (onboarding wizard), `--simulate-scrape-failure SOURCE...` (test scraper error feedback).
@@ -85,5 +85,6 @@ UI strings use `from i18n import t` and `t("namespace.key")`, backed by `source/
 
 - **`source/resources/api/*.json` is live data.** Released launchers fetch these files from the repository's default branch through the GitHub API, so a merged change reaches users without a release. The stable builds cache is only picked up when `api_file_version` increases. A weekly workflow regenerates those cache files.
 - **Bundled files**: a new runtime data file needs an `--add-data` entry in every `scripts/build_*` script, plus a lookup through `sys._MEIPASS` when frozen.
+- **Two build types**: Windows and Linux releases ship a portable (PyInstaller onefile) and an installer (onedir, `is_onedir()`) build. The latter is named `Blender Launcher Installer` and only shows the wizard (`is_installer()`), which installs it as `Blender Launcher`. The self-updater finds its asset by name, so the names in the release workflows must match `release_asset_suffix` in `windows/update_window.py`. The portable build must keep its name without a suffix, because every released launcher and winget look for it; only its label on the release page says portable. A onedir update replaces only the executable and `_internal`, never the other files in the folder.
 - **Version number**: it is duplicated in `main.py`, `pyproject.toml`, `version.txt`, `docs/docs/index.md` and `uv.lock`. Change it with `scripts/bump_version.py` (interactive). Release builds use `uv sync --locked` and fail on a stale lockfile. Pushing a `v*.*.*` tag triggers the release workflows.
 - **Adding a fork** touches scraping, settings, tabs, update rules, extraction and config paths. Follow `docs/docs/implementing_new_fork.md`, but some of its paths are outdated: the main window is now `source/windows/main_window/window.py` and the settings tabs are in `source/windows/settings_window/`.

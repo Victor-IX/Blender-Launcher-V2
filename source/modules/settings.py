@@ -322,6 +322,24 @@ def set_launch_when_system_starts(is_checked):
         key.Close()
 
 
+def update_startup_entry(exe: Path):
+    """Make an existing startup entry point to exe."""
+    if sys.platform == "win32":
+        import winreg
+
+        with (
+            contextlib.suppress(FileNotFoundError),
+            winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+                0,
+                winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE,
+            ) as key,
+        ):
+            winreg.QueryValueEx(key, "Blender Launcher")
+            winreg.SetValueEx(key, "Blender Launcher", 0, winreg.REG_SZ, str(exe))
+
+
 def get_launch_minimized_to_tray() -> bool:
     return get_settings().value("launch_minimized_to_tray", type=bool)  # type: ignore
 
@@ -984,6 +1002,15 @@ def get_first_time_setup_seen() -> bool:
 
 def set_first_time_setup_seen(b: bool):
     get_settings().setValue("first_time_setup_seen", b)
+
+
+def get_install_location() -> Path | None:
+    location = get_settings().value("Internal/install_location")
+    return Path(location) if location else None
+
+
+def set_install_location(location: Path):
+    get_settings().setValue("Internal/install_location", str(location))
 
 
 get_default_delete_action, set_default_delete_action = dropdown_setting("default_delete_action", delete_action.values())

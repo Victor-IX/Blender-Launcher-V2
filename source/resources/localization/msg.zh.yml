@@ -60,6 +60,10 @@ popup:
   dest: 选择目标位置
   select: 选择文件夹
   select_library: 选择库文件夹
+  close_before_install: |
+    Blender Launcher 已在运行。
+    请将其退出（包括系统托盘图标），然后重试。
+
   first_time_select_library: |
     选择Blender构建版本的
     存储位置

@@ -33,13 +33,23 @@ jobs:
           echo "Building"
           cd .\scripts\
           .\build_win.bat
+          .\build_win.bat --onedir
       - name: Zipping
         run: |
           echo "Zipping to Blender_Launcher_${{ github.ref_name }}_Windows_x64.zip"
+          # Do not rename the portable build: every released launcher and winget look for this name
           Compress-Archive -Path ".\dist\release\Blender Launcher.exe" -DestinationPath Blender_Launcher_${{ github.ref_name }}_Windows_x64.zip
+          Compress-Archive -Path ".\dist\onedir\Blender Launcher Installer" -DestinationPath Blender_Launcher_${{ github.ref_name }}_Windows_x64_installer.zip
       - name: Release
         uses: softprops/action-gh-release@v3
         if: startsWith(github.ref, 'refs/tags/')
         with:
           draft: true
-          files: ./Blender_Launcher_${{  github.ref_name }}_Windows_x64.zip
+      # action-gh-release cannot set the labels shown on the release page
+      - name: Upload with labels
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $file = "./Blender_Launcher_${{ github.ref_name }}_Windows_x64"
+          $label = "Blender Launcher ${{ github.ref_name }} Windows x64"
+          gh release upload "${{ github.ref_name }}" "${file}.zip#${label} (portable)" "${file}_installer.zip#${label} (installer)" --clobber

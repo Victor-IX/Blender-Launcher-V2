@@ -63,7 +63,7 @@ class FolderSelector(QWidget):
             self.line_edit.setText(new_library_folder)
             self.default_choose_dir = new_library_folder
             if (self.check_perms and self.check_write_permission()) or not self.check_perms:
-                self.folder_changed.emit(new_library_folder)
+                self.folder_changed.emit(Path(new_library_folder))
 
     def set_folder(self, folder: Path, relative: bool | None = None):
         if folder.is_relative_to(get_cwd()):

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import sys
 import traceback
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from i18n import t
-from modules.platform_utils import get_platform
+from modules.platform_utils import get_platform, is_installer, local_config
 from modules.settings import set_first_time_setup_seen
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget, QWizard
@@ -22,6 +23,7 @@ from .wizard_pages import (
     ChooseLibraryPage,
     CommittingPage,
     ErrorOccurredPage,
+    InstallPage,
     PropogatedSettings,
     RepoSelectPage,
     ShortcutsPage,
@@ -71,12 +73,12 @@ class OnboardingWindow(BaseWindow):
     accepted = Signal()
     cancelled = Signal()
 
-    def __init__(self, version: Version, parent: BlenderLauncher):
+    def __init__(self, version: Version, parent: BlenderLauncher, install_only: bool = False):
         super().__init__()
 
         self.launcher = parent
 
-        self.setWindowTitle(t("wizard.title"))
+        self.setWindowTitle(t("wizard.install.title" if install_only else "wizard.title"))
         self.setMinimumWidth(768)
         self.setMinimumHeight(512)
         # A wizard showing the settings being configured
@@ -107,14 +109,22 @@ class OnboardingWindow(BaseWindow):
 
         self.prop_settings = PropogatedSettings()
 
-        self.pages: list[BasicOnboardingPage] = [
-            WelcomePage(version, self.prop_settings, parent),
-            ChooseLibraryPage(self.prop_settings, parent),
-            RepoSelectPage(self.prop_settings, parent),
-            ShortcutsPage(self.prop_settings, parent),
-            AppearancePage(self.prop_settings, parent),
-            BackgroundRunningPage(self.prop_settings, parent),
-        ]
+        self.pages: list[BasicOnboardingPage]
+        if install_only:
+            self.pages = [
+                InstallPage(self.prop_settings, parent),
+                ShortcutsPage(self.prop_settings, parent),
+            ]
+        else:
+            self.pages = [
+                WelcomePage(version, self.prop_settings, parent),
+                *([InstallPage(self.prop_settings, parent)] if is_installer() else []),
+                ChooseLibraryPage(self.prop_settings, parent),
+                RepoSelectPage(self.prop_settings, parent),
+                ShortcutsPage(self.prop_settings, parent),
+                AppearancePage(self.prop_settings, parent),
+                BackgroundRunningPage(self.prop_settings, parent),
+            ]
 
         for page in self.pages:
             self.wizard.addPage(page)
@@ -152,6 +162,10 @@ class OnboardingWindow(BaseWindow):
         self.committer.start()
 
     def __commiter_completed(self):
+        if is_installer():
+            self.__finish_install()
+            return
+
         self.accepted.emit()
         self._accepted = True
         set_first_time_setup_seen(True)
@@ -160,6 +174,17 @@ class OnboardingWindow(BaseWindow):
             if get_platform() == "Windows":
                 self.delete_with_timeout(Path(sys.executable))
             self.launcher.restart_app(self.prop_settings.exe_location.parent)
+        self.close()
+
+    def __finish_install(self):
+        self._accepted = True
+        set_first_time_setup_seen(True)
+        install_dir = self.prop_settings.exe_location.parent
+        if local_config().exists() and not (install_dir / local_config().name).exists():
+            shutil.copy(local_config(), install_dir)
+        # The installed launcher would otherwise keep the installer folder locked on Windows
+        os.chdir(install_dir)
+        self.launcher.restart_app(install_dir)
         self.close()
 
     def __commiter_errored(self, exc_str):
@@ -175,6 +200,13 @@ class OnboardingWindow(BaseWindow):
         self.close()
 
     def __accept_ignore_errors(self):
+        if is_installer():
+            if self.prop_settings.exe_changed:
+                self.__finish_install()
+            else:
+                self.__rejected()
+            return
+
         self.accepted.emit()
         self._accepted = True
         set_first_time_setup_seen(True)

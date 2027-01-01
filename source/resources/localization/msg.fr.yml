@@ -60,6 +60,10 @@ popup:
   dest: Choisir la destination
   select: Sélectionner un dossier
   select_library: Sélectionner le dossier de la bibliothèque
+  close_before_install: |
+    Blender Launcher est déjà en cours d'exécution.
+    Quittez-le, y compris son icône dans la zone de notification, puis réessayez.
+
   first_time_select_library: |
     Choisissez où les builds
     de Blender seront stockés

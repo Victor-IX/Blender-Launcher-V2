@@ -60,6 +60,10 @@ popup:
   dest: 選擇目的地
   select: 選取資料夾
   select_library: 選取資源庫資料夾
+  close_before_install: |
+    Blender Launcher 已在執行中。
+    請將其結束（包括系統匣圖示），然後重試。
+
   first_time_select_library: |
     選擇 Blender 版本的
     存放位置

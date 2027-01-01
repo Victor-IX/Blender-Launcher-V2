@@ -12,6 +12,14 @@ if TYPE_CHECKING:
     from windows.base_window import BaseWindow
 
 
+def is_launcher_running() -> bool:
+    socket = QLocalSocket()
+    socket.connectToServer("blender-launcher-server")
+    is_running = socket.waitForConnected()
+    socket.close()
+    return is_running
+
+
 class BLInstanceHandler(QObject):
     """
     Manages the singleton behavior of Blender launcher.

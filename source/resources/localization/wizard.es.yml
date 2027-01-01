@@ -7,6 +7,11 @@ welcome:
     Solo tendrás que hacerlo una vez.
     Todos estos ajustes se pueden cambiar más adelante.
 
+install:
+  title: Ubicación de instalación
+  subtitle: Blender Launcher se instalará en esta carpeta.
+  location: "Instalar Blender Launcher en:"
+
 library:
   title: Ubicación de la biblioteca de Blender Launcher
   subtitle: Asegúrate de que esta carpeta tiene espacio suficiente para descargar y guardar todas las versiones que quieras.

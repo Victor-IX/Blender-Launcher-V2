@@ -7,6 +7,11 @@ welcome:
     この設定は一度だけ行えば、再度行う必要はありません。
     すべての設定は後から変更できます。
 
+install:
+  title: インストール先
+  subtitle: Blender Launcherはこのフォルダにインストールされます。
+  location: "Blender Launcherのインストール先:"
+
 library:
   title: Blender Launcherライブラリの場所
   subtitle: このフォルダには、ダウンロードして保存するすべてのビルドに十分なストレージがあることを確認してください。

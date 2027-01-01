@@ -28,6 +28,7 @@ jobs:
           echo "Building Linux"
           cd ./scripts/
           sh ./build_linux.sh
+          sh ./build_linux.sh --onedir
       - name: Get Latest Tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -38,9 +39,13 @@ jobs:
         run: |
           echo "Zipping to Blender_Launcher_${{ env.LATEST_TAG }}_Ubuntu_x64.zip"
           cd ./dist/release/
+          # Do not rename the portable build: every released launcher looks for this name
           zip Blender_Launcher_${{ env.LATEST_TAG }}_Ubuntu_x64.zip "./Blender Launcher"
+          tar -cJf Blender_Launcher_${{ env.LATEST_TAG }}_Ubuntu_x64_installer.tar.xz -C ../onedir "Blender Launcher Installer"
       - name: Upload to Latest Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ env.LATEST_TAG }}" ./dist/release/Blender_Launcher_"${{ env.LATEST_TAG }}"_Ubuntu_x64.zip
+          file="./dist/release/Blender_Launcher_${{ env.LATEST_TAG }}_Ubuntu_x64"
+          label="Blender Launcher ${{ env.LATEST_TAG }} Ubuntu x64"
+          gh release upload "${{ env.LATEST_TAG }}" "${file}.zip#${label} (portable)" "${file}_installer.tar.xz#${label} (installer)"

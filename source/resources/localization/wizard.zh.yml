@@ -7,6 +7,11 @@ welcome:
     您只需执行一次此操作。
     所有这些设置以后都可以更改。
 
+install:
+  title: 安装位置
+  subtitle: Blender Launcher 将安装到此文件夹。
+  location: "将 Blender Launcher 安装到:"
+
 library:
   title: Blender Launcher 库位置
   subtitle: 确保此文件夹有足够的存储空间来下载和存储您想要的所有构建版本。

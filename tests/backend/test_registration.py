@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from source.modules import shortcut
+from source.modules import settings, shortcut, uninstall
 
 if sys.platform != "win32":
     pytest.skip("Invalid outside of Windows", allow_module_level=True)
@@ -71,3 +71,29 @@ def test_unregister():
 def test_unregister_when_not_registered():
     shortcut.unregister_windows_filetypes()
     assert not shortcut.association_is_registered()
+
+
+def test_update_startup_entry_only_changes_an_existing_entry(tmp_path):
+    run_key = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
+    exe = tmp_path / "Blender Launcher.exe"
+    settings.update_startup_entry(exe)
+
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, run_key) as key:
+        settings.update_startup_entry(exe)
+        assert values(run_key) == {}
+        winreg.SetValueEx(key, "Blender Launcher", 0, winreg.REG_SZ, "old.exe")
+
+    settings.update_startup_entry(exe)
+    assert values(run_key) == {"Blender Launcher": str(exe)}
+
+
+def test_uninstall_removes_both_shortcuts(monkeypatch, tmp_path):
+    shortcuts = [tmp_path / "start menu.lnk", tmp_path / "desktop.lnk"]
+    for path in shortcuts:
+        path.write_text("")
+    monkeypatch.setattr(uninstall, "get_default_program_shortcut_destination", lambda: shortcuts[0])
+    monkeypatch.setattr(uninstall, "get_desktop_program_shortcut_destination", lambda: shortcuts[1])
+
+    uninstall._remove_shortcuts()
+
+    assert not any(path.exists() for path in shortcuts)
